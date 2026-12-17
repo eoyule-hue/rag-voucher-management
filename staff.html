@@ -40,15 +40,15 @@ th{color:#536474;background:#f7f9f8}.actions{min-width:180px}.pill{display:inlin
 <body>
 <header><h1>Representation and Accountability Group</h1><p>Unified financial accountability portal</p></header>
 <main>
-<div class="panel"><strong>RAG Portal</strong><p class="muted">Submit or track voucher requests and supplier invoices below. Authorised staff can sign in on this same page to review and manage all records.</p><nav class="public-actions" aria-label="Main actions">
+<div class="panel"><strong>RAG Portal</strong><p class="muted">Submit voucher requests and supplier invoices below. Authorised staff can sign in on this same page to review and manage all records.</p><nav class="public-actions" aria-label="Main actions">
 <a href="#voucher-service">Submit a voucher request</a>
 <a href="#invoice-service">Submit an invoice to RAG</a>
-<a href="#tracking-service">Track a submission / acknowledge payment</a>
+<a href="#tracking-service">Invoice payment confirmation</a>
 <a href="#login-card">Staff sign in</a>
 </nav></div>
     <div class="panel" id="member-services">
       <details class="service-card" id="voucher-service"><summary>Submit a voucher request</summary><h2 style="margin-top:0">Submit a Voucher Request</h2>
-      <p>Complete this form to submit a request for review. Keep the voucher number and access code shown after submission.</p>
+      <p>Complete this form to submit a request for review. Your voucher will appear in the staff approval workspace.</p>
       <form id="voucher-submit-form" class="form-grid">
         <label>Full name<input name="submitted_by_name" maxlength="120" required autocomplete="name"></label>
         <label>Email address<input name="submitted_by_email" type="email" maxlength="254" required autocomplete="email"></label>
@@ -61,15 +61,6 @@ th{color:#536474;background:#f7f9f8}.actions{min-width:180px}.pill{display:inlin
         <div class="wide"><button type="submit">Submit voucher request</button></div>
       </form>
       <div id="submit-result" class="notice" role="status" aria-live="polite"></div>
-      <hr>
-      <h2>Retrieve a Voucher</h2>
-      <p>Enter the voucher number and access code you received when submitting your request.</p>
-      <form id="voucher-retrieve-form" class="form-grid">
-        <label>Voucher number<input name="voucher_number" required maxlength="40"></label>
-        <label>Access code<input name="access_code" required maxlength="128" autocomplete="off"></label>
-        <div class="wide"><button type="submit">Retrieve voucher</button></div>
-      </form>
-      <div id="retrieve-result" class="notice" role="status" aria-live="polite"></div>
 
       </details>
       <details class="service-card" id="invoice-service"><summary>Submit an invoice to RAG</summary>
@@ -88,8 +79,8 @@ th{color:#536474;background:#f7f9f8}.actions{min-width:180px}.pill{display:inlin
       </form>
       <div id="supplier-invoice-submit-result" class="notice" role="status" aria-live="polite"></div>
       </details>
-      <details class="service-card" id="tracking-service"><summary>Track a voucher or invoice / acknowledge payment</summary>
-      <h2>Track an Invoice / Acknowledge Payment</h2>
+      <details class="service-card" id="tracking-service"><summary>Invoice payment confirmation</summary>
+      <h2>Confirm Receipt of Invoice Payment</h2>
       <p>Enter the secure access code received when the invoice was submitted. When RAG records payment, this page will prompt you to confirm whether the funds arrived.</p>
       <form id="supplier-invoice-track-form" class="form-grid">
         <label class="wide">Secure access code<input name="access_token" maxlength="64" minlength="64" required autocomplete="off"></label>
@@ -474,47 +465,15 @@ document.querySelectorAll(".tab-button").forEach(button=>button.addEventListener
       try {
         const { data, error } = await db.functions.invoke("Submit--voucher-secure", { body: values });
         if (error) throw error;
-        if (!data || !data.success || !data.voucher_number || !data.access_code) {
+        if (!data || !data.success || !data.voucher_number) {
           throw new Error(data?.error || "The submission response was incomplete.");
         }
         showMessage("submit-result",
-          "Your voucher request was submitted.\nVoucher number: " + data.voucher_number +
-          "\nAccess code: " + data.access_code +
-          "\nSave both details securely. The access code will not be shown again.");
+          "Your voucher request was submitted successfully.\nVoucher number: " + data.voucher_number +
+          "\nIt is now in the staff approval process. You do not need to track it separately.");
         form.reset();
       } catch (error) {
         showMessage("submit-result", error.message || "Submission failed. Please try again.");
-      } finally {
-        button.disabled = false;
-      }
-    });
-
-    document.getElementById("voucher-retrieve-form").addEventListener("submit", async (event) => {
-      event.preventDefault();
-      const form = event.currentTarget;
-      const button = form.querySelector('button[type="submit"]');
-      button.disabled = true;
-      showMessage("retrieve-result", "Retrieving your voucher...");
-      const values = Object.fromEntries(new FormData(form).entries());
-      try {
-        const { data, error } = await db.functions.invoke("retrieve-voucher", { body: values });
-        if (error) throw error;
-        if (!data || !data.success || !data.voucher) {
-          throw new Error(data?.error || "Voucher could not be retrieved.");
-        }
-        const v = data.voucher;
-        showMessage("retrieve-result",
-          "Voucher: " + v.voucher_number +
-          "\nName: " + v.submitted_by_name +
-          "\nDepartment / project: " + v.department +
-          "\nPurpose: " + v.purpose +
-          "\nDescription: " + v.description +
-          "\nAmount: " + v.currency + " " + Number(v.amount).toLocaleString() +
-          "\nExpenditure date: " + v.expenditure_date +
-          "\nStatus: " + v.status +
-          "\nSubmitted: " + new Date(v.created_at).toLocaleString());
-      } catch (error) {
-        showMessage("retrieve-result", error.message || "Retrieval failed. Please check your details.");
       } finally {
         button.disabled = false;
       }
