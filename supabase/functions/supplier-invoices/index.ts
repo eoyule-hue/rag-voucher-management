@@ -127,7 +127,7 @@ Deno.serve(async (req: Request) => {
         if (!/^[a-f0-9]{64}$/.test(token)) return reply(400, { error: "Invalid secure access code." });
         const tokenHash = await hmac(salt, token);
         const { data: existing, error: lookupError } = await db.from("supplier_invoices")
-          .select("id,reference,status").eq("access_token_hash", tokenHash).maybeSingle();
+          .select("id,reference,status,payee_name,payee_email,payee_phone").eq("access_token_hash", tokenHash).maybeSingle();
         if (lookupError) throw lookupError;
         if (!existing || existing.status !== "returned_for_correction") {
           return reply(409, { error: "This invoice is not awaiting correction." });
