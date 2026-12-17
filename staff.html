@@ -619,7 +619,7 @@ function parseBudgetCsv(text){
   if(ch==='"'&&quoted&&next==='"'){field+='"';i++;}
   else if(ch==='"'){quoted=!quoted;}
   else if(ch===','&&!quoted){row.push(field);field="";}
-  else if((ch==="\\n"||ch==="\\r")&&!quoted){if(ch==="\\r"&&next==="\\n")i++;row.push(field);if(row.some(v=>v.trim()!==""))rows.push(row);row=[];field="";}
+  else if((ch==="\n"||ch==="\r")&&!quoted){if(ch==="\r"&&next==="\n")i++;row.push(field);if(row.some(v=>v.trim()!==""))rows.push(row);row=[];field="";}
   else field+=ch;
  }
  row.push(field);if(row.some(v=>v.trim()!==""))rows.push(row);
@@ -664,7 +664,7 @@ $("budget-line-form").addEventListener("submit",async e=>{e.preventDefault();con
  if(error)throw error;$("budget-line-form").reset();setStatus("Budget line saved.");await loadBudgetRecords();
  }catch(err){setStatus("Budget line was not saved: "+err.message);}finally{btn.disabled=false;}
 });
-$("budget-template-button").addEventListener("click",()=>{const csv="project_name,budget_category,allocated_amount,currency,period_start,period_end,notes\\nExample Project,Coordination,25000,KES,2027-01-01,2027-03-31,Approved budget reference\\n";const blob=new Blob([csv],{type:"text/csv;charset=utf-8"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="rag-budget-template.csv";a.click();URL.revokeObjectURL(url);});
+$("budget-template-button").addEventListener("click",()=>{const csv="project_name,budget_category,allocated_amount,currency,period_start,period_end,notes\nExample Project,Coordination,25000,KES,2027-01-01,2027-03-31,Approved budget reference\n";const blob=new Blob([csv],{type:"text/csv;charset=utf-8"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="rag-budget-template.csv";a.click();URL.revokeObjectURL(url);});
 $("budget-import-button").addEventListener("click",async()=>{const btn=$("budget-import-button");const file=$("budget-csv-file").files[0];if(!file){setStatus("Choose a CSV budget file first.");return;}if(file.size>5*1024*1024){setStatus("The CSV file must be 5 MB or smaller.");return;}btn.disabled=true;try{
  const rows=parseBudgetCsv(await file.text());if(!rows.length)throw new Error("The CSV contains no budget lines.");if(rows.length>500)throw new Error("Upload no more than 500 budget lines at a time.");
  const {error}=await db.from("budget_allocations").insert(rows);if(error)throw error;$("budget-csv-file").value="";setStatus(rows.length+" budget line(s) imported successfully.");await loadBudgetRecords();
