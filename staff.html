@@ -50,30 +50,7 @@ th{color:#536474;background:#f7f9f8}.actions{min-width:180px}.pill{display:inlin
 <form id="bank-upload-form"><div class="grid"><div><label for="bank-account">Bank account label (optional)</label><input id="bank-account" maxlength="120" placeholder="e.g. RAG Operations"></div><div><label for="bank-file">Statement file (CSV, XLS, XLSX; max 20 MB)</label><input id="bank-file" type="file" accept=".csv,.xls,.xlsx,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required></div></div><button id="bank-upload-button" type="submit">Upload statement</button></form>
 <div id="bank-preview" class="hidden"><h3>Review statement columns</h3><p id="bank-preview-summary" class="muted"></p><div id="bank-column-mapping" class="grid"></div><div class="table-wrap"><table><thead id="bank-preview-head"></thead><tbody id="bank-preview-rows"></tbody></table></div><button id="bank-import-button">Import transactions for review</button><button id="bank-cancel-preview" class="secondary">Cancel preview</button></div>
 <h3>Uploaded statements</h3><div class="table-wrap"><table><thead><tr><th>Statement</th><th>Format</th><th>Status</th><th>Rows</th><th>Uploaded</th><th>Action</th></tr></thead><tbody id="bank-import-rows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div>
-<h3>Bank transactions</h3><p class="muted">Verify each transaction first. Only verified debits can be matched to recorded voucher payments. Use a reason when ignoring a transaction or reversing a match.</p><div class="table-wrap"><table><thead><tr><th>Date / details</th><th>Amount</th><th>Type</th><th>Verification</th><th>Reconciliation</th><th>Review and actions</th></tr></thead><tbody id="bank-transaction-rows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></section>\n<section class="panel" id="invoice-panel"><h2>Invoices</h2>
-<p class="muted">Both the Coordinator and Assistant Coordinator can prepare and issue invoices, print or save them as PDF, and record when an invoice has been paid.</p>
-<form id="invoice-form">
-<div class="grid">
-<div><label for="invoice-client">Client / organisation name</label><input id="invoice-client" maxlength="180" required></div>
-<div><label for="invoice-email">Client email</label><input id="invoice-email" type="email" maxlength="254"></div>
-<div><label for="invoice-issue-date">Issue date</label><input id="invoice-issue-date" type="date" required></div>
-<div><label for="invoice-due-date">Due date</label><input id="invoice-due-date" type="date"></div>
-<div><label for="invoice-currency">Currency</label><select id="invoice-currency"><option>KES</option><option>USD</option><option>EUR</option><option>GBP</option><option>TZS</option><option>UGX</option></select></div>
-<div><label for="invoice-tax">Tax amount (if applicable)</label><input id="invoice-tax" type="number" min="0" step="0.01" value="0"></div>
-<div class="wide"><label for="invoice-address">Client billing address</label><textarea id="invoice-address" rows="2" maxlength="1000"></textarea></div>
-</div>
-<h3>Invoice items</h3><div id="invoice-item-list">
-<div class="grid invoice-item-row">
-<div><label>Description</label><input class="invoice-item-description" maxlength="240" required></div>
-<div><label>Quantity</label><input class="invoice-item-quantity" type="number" min="0.01" step="0.01" value="1" required></div>
-<div><label>Unit price</label><input class="invoice-item-price" type="number" min="0" step="0.01" required></div>
-</div></div>
-<button type="button" id="add-invoice-item" class="secondary">Add another item</button>
-<div class="wide"><label for="invoice-notes">Notes / payment instructions</label><textarea id="invoice-notes" rows="2" maxlength="2000"></textarea></div>
-<button id="invoice-submit" type="submit">Create and issue invoice</button>
-</form>
-<h3>Issued invoices</h3><div class="table-wrap"><table><thead><tr><th>Invoice</th><th>Client</th><th>Issue date</th><th>Due date</th><th>Total</th><th>Status</th><th>Actions</th></tr></thead><tbody id="invoice-rows"><tr><td colspan="7">Loading…</td></tr></tbody></table></div>
-</section>
+<h3>Bank transactions</h3><p class="muted">Verify each transaction first. Only verified debits can be matched to recorded voucher payments. Use a reason when ignoring a transaction or reversing a match.</p><div class="table-wrap"><table><thead><tr><th>Date / details</th><th>Amount</th><th>Type</th><th>Verification</th><th>Reconciliation</th><th>Review and actions</th></tr></thead><tbody id="bank-transaction-rows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></section>\n<section class="panel" id="supplier-invoice-panel"><h2>Incoming supplier / payee invoices</h2><p class="muted">Invoices submitted to RAG appear here. The Coordinator and Assistant Coordinator can verify them, record RAG payments and review payee acknowledgements or disputes. Payment is made outside this system; recording it here does not initiate a transfer.</p><div class="table-wrap"><table><thead><tr><th>Reference / invoice</th><th>Payee</th><th>Amount</th><th>Status</th><th>Submitted</th><th>Staff action</th></tr></thead><tbody id="supplier-invoice-rows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></section>
 <section class="panel"><h2>Retirement reports</h2><p class="muted">Review submitted retirement reports. Verification is restricted by the server to the Coordinator and Assistant Coordinator. The server checks that expenditure plus returned funds equals the confirmed payment.</p>
 <div class="table-wrap"><table><thead><tr><th>Voucher ID</th><th>Amount spent</th><th>Amount returned</th><th>Explanation</th><th>Status</th><th>Submitted</th><th>Verification</th></tr></thead><tbody id="retirement-rows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></section>
 </section></main>
@@ -83,8 +60,8 @@ const SUPABASE_ANON_KEY="sb_publishable_VVghUc5IhW8XnPD8qk3fvA_V5hsyLDl";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
 const $=id=>document.getElementById(id);
 const statusBox=$("status");
-let activeRole=null;let approvedVouchers=[];
-$("invoice-issue-date").value="2026-12-17";
+let activeRole=null;let activeUserId=null;let approvedVouchers=[];
+
 function setStatus(message){statusBox.textContent=message;}
 function cell(value){const td=document.createElement("td");td.textContent=value==null?"—":String(value);return td;}
 function money(amount,currency="KES"){return new Intl.NumberFormat("en-KE",{style:"currency",currency}).format(Number(amount||0));}
@@ -92,7 +69,7 @@ async function verifyStaff(user){
  const {data:profile,error}=await db.from("profiles").select("full_name,role").eq("id",user.id).maybeSingle();
  if(error)throw error;
  if(!profile||!["coordinator","assistant_coordinator"].includes(profile.role)){await db.auth.signOut();throw new Error("This account is not authorised for the staff workspace.");}
- activeRole=profile.role;$("staff-name").textContent=profile.full_name||user.email||"Staff member";
+ activeRole=profile.role;activeUserId=user.id;$("staff-name").textContent=profile.full_name||user.email||"Staff member";
  $("staff-role").textContent=profile.role==="coordinator"?"Coordinator":"Assistant Coordinator";
  $("login-card").classList.add("hidden");$("workspace").classList.remove("hidden");
  await loadRecords();
@@ -162,62 +139,28 @@ async function verifyBankTransaction(id,decision,note,button){if(note.trim().len
 async function suggestBankMatches(id,container,button){button.disabled=true;try{const r=await edgeCall("suggest-bank-payment-matches",{transaction_id:id});const box=document.createElement("div");box.className="panel";box.append(document.createTextNode(r.message+" Candidates: "+r.candidate_count));(r.candidates||[]).forEach(candidate=>{const line=document.createElement("div");line.style.marginTop="8px";const label=document.createElement("span");label.textContent="Voucher "+candidate.voucher_id+" · "+money(candidate.amount_paid)+" · "+candidate.payment_date+" · "+(candidate.payment_reference||"No reference")+" · score "+candidate.suggested_match_score;const reason=document.createElement("input");reason.placeholder="Explain why this is a match (min 5 characters)";const confirm=document.createElement("button");confirm.textContent="Confirm match";confirm.addEventListener("click",async()=>{if(reason.value.trim().length<5){setStatus("Enter a match explanation of at least 5 characters.");return;}confirm.disabled=true;try{const result=await edgeCall("confirm-bank-payment-match",{transaction_id:id,payment_id:candidate.payment_id,match_reason:reason.value.trim()});setStatus(result.message);await loadBankRecords();}catch(e){setStatus("Match not confirmed: "+e.message);confirm.disabled=false;}});line.append(label,reason,confirm);box.append(line);});container.append(box);if(!r.candidates?.length)setStatus(r.message);}catch(e){setStatus("Could not find payment matches: "+e.message);button.disabled=false;}}
 async function manageBankAction(id,action,reason,button){if(reason.trim().length<5){setStatus("Enter a reason of at least 5 characters.");return;}button.disabled=true;try{const {data,error}=await db.rpc("manage_bank_reconciliation",{p_transaction_id:id,p_action:action,p_reason:reason.trim()});if(error)throw error;setStatus("Reconciliation action recorded.");await loadBankRecords();}catch(e){setStatus("Reconciliation action failed: "+e.message);button.disabled=false;}}
 
-function escapeInvoiceHtml(value){
- return String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
-}
-function addInvoiceItemRow(){
- const row=document.createElement("div");row.className="grid invoice-item-row";
- row.innerHTML='<div><label>Description</label><input class="invoice-item-description" maxlength="240" required></div><div><label>Quantity</label><input class="invoice-item-quantity" type="number" min="0.01" step="0.01" value="1" required></div><div><label>Unit price</label><input class="invoice-item-price" type="number" min="0" step="0.01" required></div><div><button type="button" class="secondary remove-invoice-item">Remove item</button></div>';
- row.querySelector(".remove-invoice-item").addEventListener("click",()=>{if(document.querySelectorAll(".invoice-item-row").length>1)row.remove();});
- $("invoice-item-list").append(row);
-}
-$("add-invoice-item").addEventListener("click",addInvoiceItemRow);
-$("invoice-form").addEventListener("submit",async e=>{
- e.preventDefault();const button=$("invoice-submit");button.disabled=true;
- try{
-  const items=[...document.querySelectorAll(".invoice-item-row")].map(row=>({
-   description:row.querySelector(".invoice-item-description").value.trim(),
-   quantity:Number(row.querySelector(".invoice-item-quantity").value),
-   unit_price:Number(row.querySelector(".invoice-item-price").value)
-  }));
-  const {data,error}=await db.rpc("create_rag_invoice",{
-   p_client_name:$("invoice-client").value.trim(),p_client_email:$("invoice-email").value.trim()||null,
-   p_client_address:$("invoice-address").value.trim()||null,p_issue_date:$("invoice-issue-date").value,
-   p_due_date:$("invoice-due-date").value||null,p_currency:$("invoice-currency").value,
-   p_tax_amount:Number($("invoice-tax").value||0),p_notes:$("invoice-notes").value.trim()||null,p_items:items
-  });
-  if(error)throw error;
-  setStatus("Invoice created and issued successfully.");$("invoice-form").reset();
-  $("invoice-issue-date").value=new Date().toISOString().slice(0,10);
-  const itemList=$("invoice-item-list");itemList.innerHTML='<div class="grid invoice-item-row"><div><label>Description</label><input class="invoice-item-description" maxlength="240" required></div><div><label>Quantity</label><input class="invoice-item-quantity" type="number" min="0.01" step="0.01" value="1" required></div><div><label>Unit price</label><input class="invoice-item-price" type="number" min="0" step="0.01" required></div></div>';
-  await loadInvoices();
- }catch(err){setStatus("Invoice was not created: "+err.message);}
- finally{button.disabled=false;}
-});
-async function loadInvoices(){
- const {data,error}=await db.from("invoices").select("id,invoice_number,client_name,issue_date,due_date,currency,total_amount,status").order("created_at",{ascending:false}).limit(100);
- if(error)throw error;const body=$("invoice-rows");body.replaceChildren();
- (data||[]).forEach(inv=>{
-  const tr=document.createElement("tr");tr.append(cell(inv.invoice_number),cell(inv.client_name),cell(inv.issue_date),cell(inv.due_date),cell(money(inv.total_amount,inv.currency)),cell(inv.status));
-  const actions=document.createElement("td");
-  const print=document.createElement("button");print.textContent="View / Print";print.addEventListener("click",()=>printInvoice(inv.id));actions.append(print);
-  if(inv.status==="issued"){const paid=document.createElement("button");paid.textContent="Mark paid";paid.className="secondary";paid.addEventListener("click",async()=>{if(!confirm("Mark "+inv.invoice_number+" as paid?"))return;paid.disabled=true;try{const {error:e}=await db.rpc("mark_rag_invoice_paid",{p_invoice_id:inv.id});if(e)throw e;setStatus(inv.invoice_number+" marked as paid.");await loadInvoices();}catch(err){setStatus("Could not update invoice: "+err.message);paid.disabled=false;}});actions.append(paid);}
-  tr.append(actions);body.append(tr);
- });
- if(!body.children.length){const tr=document.createElement("tr");tr.append(cell("No invoices have been created yet."));body.append(tr);}
-}
-async function printInvoice(id){
- try{
-  const [inv,items]=await Promise.all([
-   db.from("invoices").select("*").eq("id",id).single(),
-   db.from("invoice_items").select("description,quantity,unit_price,line_total").eq("invoice_id",id).order("created_at")
-  ]);
-  if(inv.error)throw inv.error;if(items.error)throw items.error;
-  const w=window.open("","_blank");if(!w)throw new Error("Allow pop-ups for this site to view and print invoices.");
-  const v=inv.data;const rows=(items.data||[]).map(x=>"<tr><td>"+escapeInvoiceHtml(x.description)+"</td><td>"+escapeInvoiceHtml(x.quantity)+"</td><td>"+escapeInvoiceHtml(money(x.unit_price,v.currency))+"</td><td>"+escapeInvoiceHtml(money(x.line_total,v.currency))+"</td></tr>").join("");
-  w.document.write('<!doctype html><html><head><title>'+escapeInvoiceHtml(v.invoice_number)+'</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font:14px Arial,sans-serif;color:#243247;margin:40px}h1{color:#173b35}table{width:100%;border-collapse:collapse;margin-top:28px}th,td{padding:10px;border-bottom:1px solid #ddd;text-align:left}th{background:#f1f5f3}.total{text-align:right;margin-top:24px;font-size:18px;font-weight:bold}.muted{color:#667}button{padding:10px 16px;margin-top:25px}@media print{button{display:none}body{margin:15mm}}</style></head><body><h1>INVOICE</h1><h2>'+escapeInvoiceHtml(v.invoice_number)+'</h2><p><b>Bill to:</b> '+escapeInvoiceHtml(v.client_name)+'<br>'+escapeInvoiceHtml(v.client_email||"")+'<br>'+escapeInvoiceHtml(v.client_address||"")+'</p><p><b>Issue date:</b> '+escapeInvoiceHtml(v.issue_date)+' &nbsp; <b>Due date:</b> '+escapeInvoiceHtml(v.due_date||"—")+'</p><table><thead><tr><th>Description</th><th>Qty</th><th>Unit price</th><th>Amount</th></tr></thead><tbody>'+rows+'</tbody></table><p class="total">Subtotal: '+escapeInvoiceHtml(money(v.subtotal,v.currency))+'<br>Tax: '+escapeInvoiceHtml(money(v.tax_amount,v.currency))+'<br>Total: '+escapeInvoiceHtml(money(v.total_amount,v.currency))+'</p><p>'+escapeInvoiceHtml(v.notes||"")+'</p><p class="muted">Issued by Representation and Accountability Group</p><button onclick="window.print()">Print / Save as PDF</button></body></html>');
-  w.document.close();
- }catch(err){setStatus("Could not open invoice: "+err.message);}
+async function loadSupplierInvoices(){
+ const {data,error}=await db.from("supplier_invoices").select("*").order("created_at",{ascending:false}).limit(100);if(error)throw error;
+ const body=$("supplier-invoice-rows");body.replaceChildren();
+ for(const inv of (data||[])){
+  const tr=document.createElement("tr"),action=document.createElement("td");
+  tr.append(cell(inv.reference+" / "+inv.supplier_invoice_number),cell(inv.payee_name+"\n"+inv.payee_email),cell(money(inv.amount,inv.currency)),cell(inv.status.replaceAll("_"," ")),cell(new Date(inv.created_at).toLocaleString()));
+  const open=document.createElement("button");open.type="button";open.className="secondary";open.textContent="View invoice";open.addEventListener("click",async()=>{open.disabled=true;try{const {data:d,error:e}=await db.storage.from("rag-supplier-invoices").createSignedUrl(inv.invoice_file_path,300);if(e)throw e;window.open(d.signedUrl,"_blank","noopener");}catch(e){setStatus("Could not open invoice: "+e.message);}finally{open.disabled=false;}});action.append(open);
+  if(inv.payment_proof_path){const proof=document.createElement("button");proof.type="button";proof.className="secondary";proof.textContent="Payment proof";proof.addEventListener("click",async()=>{try{const {data:d,error:e}=await db.storage.from("rag-supplier-invoices").createSignedUrl(inv.payment_proof_path,300);if(e)throw e;window.open(d.signedUrl,"_blank","noopener");}catch(e){setStatus(e.message);}});action.append(proof);}
+  if(["pending_verification","returned_for_correction"].includes(inv.status)){
+   const note=document.createElement("input");note.placeholder="Review note (required for return/reject)";note.maxLength=1000;action.append(note);
+   for(const decision of ["verified","returned_for_correction","rejected"]){const btn=document.createElement("button");btn.type="button";btn.className=decision==="verified"?"":"secondary";btn.textContent=decision==="verified"?"Verify":decision==="rejected"?"Reject":"Return";btn.addEventListener("click",async()=>{btn.disabled=true;try{if(decision!=="verified"&&note.value.trim().length<5)throw new Error("Enter a review note of at least 5 characters.");const now=new Date().toISOString();const {error:e}=await db.from("supplier_invoices").update({status:decision,review_notes:note.value.trim()||null,reviewed_by:activeUserId,reviewed_at:now,updated_at:now}).eq("id",inv.id);if(e)throw e;const {error:ev}=await db.from("supplier_invoice_events").insert({invoice_id:inv.id,event_type:"invoice_"+decision,actor_type:"staff",actor_id:activeUserId,details:{note:note.value.trim()||null}});if(ev)throw ev;await loadSupplierInvoices();setStatus("Invoice "+inv.reference+" updated.");}catch(e){setStatus(e.message);btn.disabled=false;}});action.append(btn);}
+  }
+  if(["verified","payment_disputed"].includes(inv.status)){
+   const form=document.createElement("form");form.className="grid";form.innerHTML='<label>Amount paid<input name="amount" type="number" min="0.01" step="0.01" value="'+Number(inv.amount)+'" required></label><label>Payment date<input name="date" type="date" value="'+new Date().toISOString().slice(0,10)+'" required></label><label>Payment method<input name="method" maxlength="80" required></label><label>RAG transaction reference<input name="reference" maxlength="160" required></label><label class="wide">Payment proof (PDF/JPG/PNG, max 10 MB)<input name="proof" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required></label><button class="wide" type="submit">Record payment and request acknowledgement</button>';
+   form.addEventListener("submit",async ev=>{ev.preventDefault();const btn=form.querySelector("button");btn.disabled=true;try{const fd=new FormData(form),file=fd.get("proof"),amt=Number(fd.get("amount"));if(!(file instanceof File)||!file.size||file.size>10485760||!["application/pdf","image/jpeg","image/png"].includes(file.type))throw new Error("Attach valid payment proof no larger than 10 MB.");if(!Number.isFinite(amt)||amt<=0)throw new Error("Enter a valid payment amount.");const path="payment-proofs/"+inv.id+"/"+Date.now()+"-"+file.name.replace(/[^a-zA-Z0-9._-]/g,"_");const {error:up}=await db.storage.from("rag-supplier-invoices").upload(path,file,{contentType:file.type,upsert:false});if(up)throw up;const now=new Date().toISOString();const {error:e}=await db.from("supplier_invoices").update({status:"awaiting_payee_acknowledgement",payment_amount:amt,payment_date:fd.get("date"),payment_method:String(fd.get("method")).trim(),payment_reference:String(fd.get("reference")).trim(),payment_proof_path:path,payment_recorded_by:activeUserId,payment_recorded_at:now,acknowledgement_status:null,acknowledged_amount:null,acknowledgement_note:null,acknowledged_at:null,updated_at:now}).eq("id",inv.id);if(e)throw e;const {error:ev}=await db.from("supplier_invoice_events").insert({invoice_id:inv.id,event_type:"rag_payment_recorded",actor_type:"staff",actor_id:activeUserId,details:{amount:amt,date:fd.get("date"),method:fd.get("method"),reference:fd.get("reference"),proof_path:path}});if(ev)throw ev;setStatus("Payment recorded. Payee acknowledgement is now pending.");await loadSupplierInvoices();}catch(e){setStatus("Payment not recorded: "+e.message);btn.disabled=false;}});action.append(form);
+  }
+  if(inv.status==="awaiting_payee_acknowledgement")action.append(cell("Awaiting payee confirmation: "+money(inv.payment_amount,inv.currency)+" / "+inv.payment_reference));
+  if(inv.status==="payment_disputed")action.append(cell("Payee reported "+inv.acknowledgement_status+"; received "+money(inv.acknowledged_amount||0,inv.currency)+". "+(inv.acknowledgement_note||"")));
+  if(inv.status==="paid_acknowledged")action.append(cell("Receipt acknowledged "+(inv.acknowledged_at?new Date(inv.acknowledged_at).toLocaleString():"")));
+  tr.append(action);body.append(tr);
+ }
+ if(!body.children.length){const tr=document.createElement("tr"),td=cell("No supplier invoices have been submitted.");td.colSpan=6;tr.append(td);body.append(tr);}
 }
 async function loadRecords(){
  setStatus("Loading vouchers and retirement reports…");
@@ -266,7 +209,7 @@ async function loadRecords(){
   tr.append(action);rr.append(tr);
  });
  if(!rr.children.length){const tr=document.createElement("tr");tr.append(cell("No retirement reports found."));rr.append(tr);}
- await loadBankRecords();await loadInvoices();setStatus("Records loaded. "+(v.data||[]).length+" vouchers, "+(r.data||[]).length+" retirement reports and bank reconciliation records.");
+ await loadBankRecords();await loadSupplierInvoices();setStatus("Records loaded. "+(v.data||[]).length+" vouchers, "+(r.data||[]).length+" retirement reports, supplier invoices and bank reconciliation records.");
 }
 $("login-form").addEventListener("submit",async e=>{e.preventDefault();$("login-button").disabled=true;setStatus("Signing in…");try{
  const {data,error}=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error)throw error;await verifyStaff(data.user);
