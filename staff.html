@@ -324,13 +324,24 @@ document.querySelectorAll(".tab-button").forEach(button=>button.addEventListener
         inv.acknowledged_at ? "Acknowledged: " + new Date(inv.acknowledged_at).toLocaleString() : ""
       ].filter(Boolean);
       result.textContent = lines.join("\n");
+      if (inv.invoice_download_url) {
+        const download = document.createElement("a");
+        download.href = inv.invoice_download_url;
+        download.target = "_blank";
+        download.rel = "noopener";
+        download.textContent = "Download your generated invoice (PDF)";
+        download.style.display = "inline-block";
+        download.style.marginTop = "10px";
+        result.appendChild(document.createElement("br"));
+        result.appendChild(download);
+      }
       if (inv.status === "returned_for_correction") {
         const panel = document.createElement("div");
         panel.className = "section";
         const heading = document.createElement("h3"); heading.textContent = "Resubmit corrected invoice";
         const note = document.createElement("p"); note.textContent = inv.review_notes || "RAG has requested a correction. Update the details. RAG will regenerate the corrected invoice automatically.";
         const form = document.createElement("form"); form.className = "form-grid";
-        form.innerHTML = '<label>Invoice date<input name="invoice_date" type="date" required></label><label>Corrected amount<input name="amount" type="number" min="0.01" step="0.01" value="' + Number(inv.amount) + '" required></label><label>Currency<select name="currency"><option value="KES">KES</option><option value="USD">USD</option><option value="EUR">EUR</option><option value="GBP">GBP</option><option value="TZS">TZS</option><option value="UGX">UGX</option></select></label><label class="wide">Description<input name="description" maxlength="2000" required></label><p class="wide muted">The corrected PDF invoice will be regenerated automatically from these details.</p><div class="wide"><button type="submit">Regenerate invoice and resubmit</button></div>;
+        form.innerHTML = '<label>Invoice date<input name="invoice_date" type="date" required></label><label>Corrected amount<input name="amount" type="number" min="0.01" step="0.01" value="' + Number(inv.amount) + '" required></label><label>Currency<select name="currency"><option value="KES">KES</option><option value="USD">USD</option><option value="EUR">EUR</option><option value="GBP">GBP</option><option value="TZS">TZS</option><option value="UGX">UGX</option></select></label><label class="wide">Description<input name="description" maxlength="2000" required></label><p class="wide muted">The corrected PDF invoice will be regenerated automatically from these details.</p><div class="wide"><button type="submit">Regenerate invoice and resubmit</button></div>';
         const submit = form.querySelector('button[type="submit"]');
         form.addEventListener("submit", async (event) => {
           event.preventDefault(); submit.disabled = true;
