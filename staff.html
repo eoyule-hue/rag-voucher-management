@@ -74,18 +74,17 @@ th{color:#536474;background:#f7f9f8}.actions{min-width:180px}.pill{display:inlin
       </details>
       <details class="service-card" id="invoice-service"><summary>Submit an invoice to RAG</summary>
       <h2>Submit an Invoice to RAG</h2>
-      <p>Suppliers, consultants, facilitators and other payees should submit invoices here for verification and payment processing. Keep the reference and secure access code displayed after submission.</p>
+      <p>Suppliers, consultants, facilitators and other payees enter their details once. RAG automatically creates and stores a numbered PDF invoice for verification and payment processing. No invoice upload is required. Keep the reference and secure access code displayed after submission.</p>
       <form id="supplier-invoice-form" class="form-grid">
         <label>Payee / organisation name<input name="payee_name" maxlength="120" required></label>
         <label>Email address<input name="payee_email" type="email" maxlength="254" required></label>
         <label>Phone number (optional)<input name="payee_phone" maxlength="40"></label>
-        <label>Supplier invoice number<input name="supplier_invoice_number" maxlength="100" required></label>
         <label>Invoice date<input name="invoice_date" type="date" required></label>
         <label>Amount invoiced<input name="amount" type="number" min="0.01" step="0.01" required></label>
         <label>Currency<select name="currency"><option value="KES">KES</option><option value="USD">USD</option><option value="EUR">EUR</option><option value="GBP">GBP</option><option value="TZS">TZS</option><option value="UGX">UGX</option></select></label>
         <label class="wide">Description of goods / services<input name="description" maxlength="2000" required></label>
-        <label class="wide">Upload invoice (PDF, JPG or PNG; max 10 MB)<input name="invoice_file" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required></label>
-        <div class="wide"><button type="submit">Submit invoice for verification</button></div>
+        <p class="wide muted">An invoice number and PDF invoice will be generated automatically from these details.</p>
+        <div class="wide"><button type="submit">Generate invoice and submit for verification</button></div>
       </form>
       <div id="supplier-invoice-submit-result" class="notice" role="status" aria-live="polite"></div>
       </details>
@@ -329,9 +328,9 @@ document.querySelectorAll(".tab-button").forEach(button=>button.addEventListener
         const panel = document.createElement("div");
         panel.className = "section";
         const heading = document.createElement("h3"); heading.textContent = "Resubmit corrected invoice";
-        const note = document.createElement("p"); note.textContent = inv.review_notes || "RAG has requested a correction. Update the details and attach the corrected invoice.";
+        const note = document.createElement("p"); note.textContent = inv.review_notes || "RAG has requested a correction. Update the details. RAG will regenerate the corrected invoice automatically.";
         const form = document.createElement("form"); form.className = "form-grid";
-        form.innerHTML = '<label>Supplier invoice number<input name="supplier_invoice_number" maxlength="100" value="' + String(inv.supplier_invoice_number).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;") + '" required></label><label>Invoice date<input name="invoice_date" type="date" required></label><label>Corrected amount<input name="amount" type="number" min="0.01" step="0.01" value="' + Number(inv.amount) + '" required></label><label>Currency<select name="currency"><option value="KES">KES</option><option value="USD">USD</option><option value="EUR">EUR</option><option value="GBP">GBP</option><option value="TZS">TZS</option><option value="UGX">UGX</option></select></label><label class="wide">Description<input name="description" maxlength="2000" required></label><label class="wide">Corrected invoice (PDF/JPG/PNG, max 10 MB)<input name="invoice_file" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required></label><div class="wide"><button type="submit">Resubmit corrected invoice</button></div>';
+        form.innerHTML = '<label>Invoice date<input name="invoice_date" type="date" required></label><label>Corrected amount<input name="amount" type="number" min="0.01" step="0.01" value="' + Number(inv.amount) + '" required></label><label>Currency<select name="currency"><option value="KES">KES</option><option value="USD">USD</option><option value="EUR">EUR</option><option value="GBP">GBP</option><option value="TZS">TZS</option><option value="UGX">UGX</option></select></label><label class="wide">Description<input name="description" maxlength="2000" required></label><p class="wide muted">The corrected PDF invoice will be regenerated automatically from these details.</p><div class="wide"><button type="submit">Regenerate invoice and resubmit</button></div>;
         const submit = form.querySelector('button[type="submit"]');
         form.addEventListener("submit", async (event) => {
           event.preventDefault(); submit.disabled = true;
@@ -644,7 +643,7 @@ async function loadSupplierInvoices(){
  for(const inv of (data||[]).filter(x=>!archived.has("supplier_invoice:"+x.id))){
   const tr=document.createElement("tr"),action=document.createElement("td");
   tr.append(cell(inv.reference+" / "+inv.supplier_invoice_number),cell(inv.payee_name+"\n"+inv.payee_email),cell(money(inv.amount,inv.currency)),cell(inv.status.replaceAll("_"," ")),cell(new Date(inv.created_at).toLocaleString()));
-  const open=document.createElement("button");open.type="button";open.className="secondary";open.textContent="View supplier invoice";open.addEventListener("click",async()=>{open.disabled=true;const tab=window.open("about:blank","_blank");try{if(!tab)throw new Error("Your browser blocked the document tab. Allow pop-ups for this site and try again.");const {data:d,error:e}=await db.storage.from("rag-supplier-invoices").createSignedUrl(inv.invoice_file_path,300);if(e)throw e;if(!d?.signedUrl)throw new Error("The invoice file link could not be created.");tab.location.href=d.signedUrl;}catch(e){if(tab)tab.close();setStatus("Could not open supplier invoice: "+e.message);}finally{open.disabled=false;}});action.append(open);
+  const open=document.createElement("button");open.type="button";open.className="secondary";open.textContent="View generated invoice";open.addEventListener("click",async()=>{open.disabled=true;const tab=window.open("about:blank","_blank");try{if(!tab)throw new Error("Your browser blocked the document tab. Allow pop-ups for this site and try again.");const {data:d,error:e}=await db.storage.from("rag-supplier-invoices").createSignedUrl(inv.invoice_file_path,300);if(e)throw e;if(!d?.signedUrl)throw new Error("The invoice file link could not be created.");tab.location.href=d.signedUrl;}catch(e){if(tab)tab.close();setStatus("Could not open supplier invoice: "+e.message);}finally{open.disabled=false;}});action.append(open);
   if(inv.payment_proof_path){const proof=document.createElement("button");proof.type="button";proof.className="secondary";proof.textContent="View payment proof";proof.addEventListener("click",async()=>{const tab=window.open("about:blank","_blank");try{if(!tab)throw new Error("Your browser blocked the document tab. Allow pop-ups for this site and try again.");const {data:d,error:e}=await db.storage.from("rag-supplier-invoices").createSignedUrl(inv.payment_proof_path,300);if(e)throw e;if(!d?.signedUrl)throw new Error("The payment proof link could not be created.");tab.location.href=d.signedUrl;}catch(e){if(tab)tab.close();setStatus("Could not open payment proof: "+e.message);}});action.append(proof);}
   if(["pending_verification","returned_for_correction"].includes(inv.status)){
    const note=document.createElement("input");note.placeholder="Review note (required for return/reject)";note.maxLength=1000;action.append(note);
