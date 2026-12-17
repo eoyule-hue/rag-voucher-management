@@ -109,7 +109,7 @@ Deno.serve(async (req: Request) => {
       return reply(429, { error: "Too many submission attempts. Please wait before trying again." });
     }
 
-    const voucherNumber = `RAG-${new Date().getUTCFullYear()}-${randomHex(5)}`;
+    const voucherNumber = `RAG-${new Date().getUTCFullYear()}-${randomHex(10)}`;
     const accessCode = randomHex(16).toLowerCase();
     const accessCodeHash = await hmacHex(accessSecret, accessCode);
 
