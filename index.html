@@ -244,6 +244,27 @@
         inv.acknowledged_at ? "Acknowledged: " + new Date(inv.acknowledged_at).toLocaleString() : ""
       ].filter(Boolean);
       result.textContent = lines.join("\n");
+      if (inv.status === "returned_for_correction") {
+        const panel = document.createElement("div");
+        panel.className = "section";
+        const heading = document.createElement("h3"); heading.textContent = "Resubmit corrected invoice";
+        const note = document.createElement("p"); note.textContent = inv.review_notes || "RAG has requested a correction. Update the details and attach the corrected invoice.";
+        const form = document.createElement("form"); form.className = "form-grid";
+        form.innerHTML = '<label>Supplier invoice number<input name="supplier_invoice_number" maxlength="100" value="' + String(inv.supplier_invoice_number).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;") + '" required></label><label>Invoice date<input name="invoice_date" type="date" required></label><label>Corrected amount<input name="amount" type="number" min="0.01" step="0.01" value="' + Number(inv.amount) + '" required></label><label>Currency<select name="currency"><option value="KES">KES</option><option value="USD">USD</option><option value="EUR">EUR</option><option value="GBP">GBP</option><option value="TZS">TZS</option><option value="UGX">UGX</option></select></label><label class="wide">Description<input name="description" maxlength="2000" required></label><label class="wide">Corrected invoice (PDF/JPG/PNG, max 10 MB)<input name="invoice_file" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required></label><div class="wide"><button type="submit">Resubmit corrected invoice</button></div>';
+        const submit = form.querySelector('button[type="submit"]');
+        form.addEventListener("submit", async (event) => {
+          event.preventDefault(); submit.disabled = true;
+          try {
+            const fd = new FormData(form); fd.append("action", "resubmit"); fd.append("access_token", accessToken);
+            const response = await fetch(SUPABASE_URL + "/functions/v1/supplier-invoices", { method: "POST", headers: { "apikey": SUPABASE_ANON_KEY }, body: fd });
+            const revised = await response.json();
+            if (!response.ok || !revised.success) throw new Error(revised.error || "Corrected invoice could not be resubmitted.");
+            result.textContent = revised.message + " Reference: " + revised.reference;
+            await trackSupplierInvoice(accessToken);
+          } catch (err) { result.textContent = err.message || "Resubmission failed."; submit.disabled = false; }
+        });
+        panel.append(heading, note, form); ackArea.append(panel);
+      }
       if (inv.status === "awaiting_payee_acknowledgement") {
         const panel = document.createElement("div");
         panel.className = "section";
