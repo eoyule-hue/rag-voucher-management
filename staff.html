@@ -188,7 +188,7 @@ th{color:#536474;background:#f7f9f8}.actions{min-width:180px}.pill{display:inlin
 </div><button id="budget-save-button" type="submit">Save budget line</button>
 </form></details>
 <details class="service-card"><summary>Upload a budget sheet (CSV)</summary>
-<p class="muted">Save your approved budget spreadsheet as CSV first. Use the template to ensure the column names are correct. You can upload up to 500 budget lines at once.</p>
+<p class="muted">Save your approved budget spreadsheet as CSV first. The template includes allocation_type; Coordination and Contingency are automatically classified as shared operational pools. You can upload up to 500 budget lines at once.</p>
 <button type="button" class="secondary" id="budget-template-button">Download CSV template</button>
 <label for="budget-csv-file">Choose CSV budget file</label><input id="budget-csv-file" type="file" accept=".csv,text/csv">
 <button type="button" id="budget-import-button">Import budget lines</button>
@@ -203,8 +203,8 @@ th{color:#536474;background:#f7f9f8}.actions{min-width:180px}.pill{display:inlin
 <div class="wide"><label for="monthly-budget-notes">Notes (optional)</label><input id="monthly-budget-notes" maxlength="1000" placeholder="Purpose or planned monthly activities"></div>
 </div><button id="monthly-budget-save-button" type="submit">Save monthly allocation</button></form></details>
 <div class="table-wrap"><table><thead><tr><th>Approved budget line</th><th>Month</th><th>Monthly allocation</th><th>Notes</th></tr></thead><tbody id="monthly-budget-rows"><tr><td colspan="4">Loading…</td></tr></tbody></table></div>
-<h3>Budget summary by project</h3><div class="table-wrap"><table><thead><tr><th>Project</th><th>Currency</th><th>Budget period</th><th>Total approved budget</th><th>Payments recorded</th><th>Project balance</th></tr></thead><tbody id="budget-summary-rows"><tr><td colspan="7">Loading…</td></tr></tbody></table></div>
-<h3>Budget lines</h3><div class="table-wrap"><table><thead><tr><th>Project</th><th>Budget type</th><th>Category / line</th><th>Approved amount</th><th>Monthly allocated</th><th>Not yet allocated by month</th><th>Period</th><th>Notes</th><th>Recorded</th></tr></thead><tbody id="budget-line-rows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div>
+<h3>Budget summary by project</h3><div class="table-wrap"><table><thead><tr><th>Project</th><th>Currency</th><th>Budget period</th><th>Total approved budget</th><th>Payments recorded</th><th>Project balance</th></tr></thead><tbody id="budget-summary-rows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div>
+<h3>Budget lines</h3><div class="table-wrap"><table><thead><tr><th>Project</th><th>Budget type</th><th>Category / line</th><th>Approved amount</th><th>Monthly allocated</th><th>Not yet allocated by month</th><th>Period</th><th>Notes</th><th>Recorded</th></tr></thead><tbody id="budget-line-rows"><tr><td colspan="9">Loading…</td></tr></tbody></table></div>
 <p class="muted">To compare expenditure, the project name on a voucher must match the project name in the budget. This summary compares approved allocations with payments recorded in RAG's voucher payment register; it does not replace bank reconciliation or retirement verification.</p>
 </section>
 <section id="tab-supplier-invoices" class="panel tab-panel" role="tabpanel"><h2>Incoming supplier / payee invoices</h2><p class="muted">Invoices submitted to RAG appear here. The Coordinator and Assistant Coordinator can verify them, record RAG payments and review payee acknowledgements or disputes. Payment is made outside this system; recording it here does not initiate a transfer.</p><div class="table-wrap"><table><thead><tr><th>Reference / invoice</th><th>Payee</th><th>Amount</th><th>Status</th><th>Submitted</th><th>Staff action</th></tr></thead><tbody id="supplier-invoice-rows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></section>
