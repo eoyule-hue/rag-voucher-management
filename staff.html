@@ -83,7 +83,8 @@ const SUPABASE_ANON_KEY="sb_publishable_VVghUc5IhW8XnPD8qk3fvA_V5hsyLDl";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
 const $=id=>document.getElementById(id);
 const statusBox=$("status");
-let activeRole=null;let approvedVouchers=[];\n$("invoice-issue-date").value="2026-12-17";
+let activeRole=null;let approvedVouchers=[];
+$("invoice-issue-date").value="2026-12-17";
 function setStatus(message){statusBox.textContent=message;}
 function cell(value){const td=document.createElement("td");td.textContent=value==null?"—":String(value);return td;}
 function money(amount,currency="KES"){return new Intl.NumberFormat("en-KE",{style:"currency",currency}).format(Number(amount||0));}
