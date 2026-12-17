@@ -73,6 +73,8 @@ create policy "Staff can insert supplier invoice events" on public.supplier_invo
 with check (actor_type='staff' and actor_id=(select auth.uid()) and exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.role in ('coordinator','assistant_coordinator')));
 grant select,update on public.supplier_invoices to authenticated;
 grant select,insert on public.supplier_invoice_events to authenticated;
+grant select,insert,update,delete on public.supplier_invoices to service_role;
+grant select,insert on public.supplier_invoice_events to service_role;
 revoke all on public.supplier_invoices,public.supplier_invoice_events from anon;
 
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
