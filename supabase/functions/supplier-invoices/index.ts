@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { PDFDocument, StandardFonts, rgb } from "https://esm.sh/pdf-lib@1.17.1";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -20,6 +21,74 @@ async function hmac(secret: string, value: string) {
     { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   return hex(new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(value))));
 }
+
+async function generateInvoicePdf(input: {
+  reference: string; payeeName: string; payeeEmail: string; payeePhone: string;
+  invoiceDate: string; description: string; currency: string; amount: number;
+}) {
+  const pdf = await PDFDocument.create();
+  pdf.setTitle("Invoice " + input.reference);
+  pdf.setAuthor("Representation and Accountability Group");
+  pdf.setSubject("Automatically generated invoice");
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const pageSize: [number, number] = [595.28, 841.89];
+  let page = pdf.addPage(pageSize);
+  const left = 52, right = 543;
+  let y = 785;
+  const ink = rgb(0.10, 0.20, 0.18);
+  const muted = rgb(0.35, 0.39, 0.38);
+  const safe = (value: string) => value.replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2013\u2014]/g, "-");
+  const line = (value: string, size=11, useBold=false, color=ink) => {
+    page.drawText(safe(value), { x:left, y, size, font:useBold?bold:font, color });
+    y -= size + 8;
+  };
+  const wrap = (value: string, size=11, maxWidth=right-left) => {
+    const words = safe(value).split(/\s+/); let current = "";
+    for (const word of words) {
+      const candidate = current ? current + " " + word : word;
+      if (font.widthOfTextAtSize(candidate, size) > maxWidth && current) {
+        if (y < 75) { page = pdf.addPage(pageSize); y = 785; }
+        page.drawText(current, {x:left,y,size,font,color:ink}); y -= size+6; current=word;
+      } else current=candidate;
+    }
+    if (current) { if (y < 75) { page=pdf.addPage(pageSize); y=785; } page.drawText(current,{x:left,y,size,font,color:ink}); y-=size+6; }
+  };
+  page.drawText("REPRESENTATION AND ACCOUNTABILITY GROUP", {x:left,y,size:15,font:bold,color:ink});
+  y -= 28;
+  page.drawText("INVOICE", {x:left,y,size:25,font:bold,color:ink});
+  y -= 34;
+  line("Invoice number: " + input.reference, 11, true);
+  line("Invoice date: " + input.invoiceDate);
+  y -= 8;
+  line("FROM", 9, true, muted);
+  line(input.payeeName, 12, true);
+  line(input.payeeEmail);
+  if (input.payeePhone) line(input.payeePhone);
+  y -= 10;
+  line("BILL TO", 9, true, muted);
+  line("Representation and Accountability Group (RAG)", 12, true);
+  y -= 18;
+  page.drawLine({start:{x:left,y},end:{x:right,y},thickness:1,color:ink});
+  y -= 25;
+  page.drawText("DESCRIPTION", {x:left,y,size:9,font:bold,color:muted});
+  page.drawText("AMOUNT", {x:440,y,size:9,font:bold,color:muted});
+  y -= 22;
+  wrap(input.description, 11, 365);
+  const amountText = input.currency + " " + input.amount.toFixed(2);
+  page.drawText(amountText, {x:440,y:y+6,size:11,font:bold,color:ink});
+  y -= 14;
+  page.drawLine({start:{x:left,y},end:{x:right,y},thickness:1,color:ink});
+  y -= 28;
+  page.drawText("TOTAL DUE", {x:365,y,size:11,font:bold,color:ink});
+  page.drawText(amountText, {x:440,y,size:12,font:bold,color:ink});
+  y -= 42;
+  line("Payment status: Submitted for verification", 10, false, muted);
+  y -= 8;
+  wrap("This invoice was generated automatically by the RAG financial accountability system from the information submitted by the payee. It is retained electronically as the invoice record. Payment evidence, when provided, is stored separately.", 9, right-left);
+  return await pdf.save();
+}
+
 function validDate(v: string) {
   return /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) &&
     new Date(v).toISOString().slice(0, 10) === v;
@@ -63,30 +132,29 @@ Deno.serve(async (req: Request) => {
         if (!existing || existing.status !== "returned_for_correction") {
           return reply(409, { error: "This invoice is not awaiting correction." });
         }
-        const revisedNumber = clean(form.get("supplier_invoice_number"), 100);
         const revisedDate = clean(form.get("invoice_date"), 10);
         const revisedDescription = clean(form.get("description"), 2000);
         const revisedCurrency = clean(form.get("currency") || "KES", 3).toUpperCase();
         const revisedAmount = Number(clean(form.get("amount"), 30));
-        const revisedFile = form.get("invoice_file");
-        if (!revisedNumber || !revisedDescription || !validDate(revisedDate) ||
+        if (!revisedDescription || !validDate(revisedDate) ||
             !Number.isFinite(revisedAmount) || revisedAmount <= 0 ||
-            !/^[A-Z]{3}$/.test(revisedCurrency) || !(revisedFile instanceof File)) {
-          return reply(400, { error: "Complete the corrected invoice details and attach the revised invoice." });
+            !/^[A-Z]{3}$/.test(revisedCurrency)) {
+          return reply(400, { error: "Complete the corrected invoice details." });
         }
-        const revisedType = fileType(revisedFile);
-        if (!revisedType || revisedFile.size < 1 || revisedFile.size > 10 * 1024 * 1024 ||
-            !(await signatureOk(revisedFile, revisedType))) {
-          return reply(400, { error: "Revised invoice must be a valid PDF, JPG or PNG no larger than 10 MB." });
-        }
-        const revisedPath = "invoices/" + existing.id + "/revision-" + Date.now() + "." + revisedType;
-        const { error: revisedUploadError } = await db.storage.from("rag-supplier-invoices").upload(revisedPath, revisedFile, {
-          contentType: revisedFile.type, upsert: false, cacheControl: "3600",
+        const revisedPdf = await generateInvoicePdf({
+          reference: existing.reference, payeeName: existing.payee_name,
+          payeeEmail: existing.payee_email, payeePhone: existing.payee_phone || "",
+          invoiceDate: revisedDate, description: revisedDescription,
+          currency: revisedCurrency, amount: revisedAmount,
+        });
+        const revisedPath = "invoices/" + existing.id + "/invoice-revised-" + Date.now() + ".pdf";
+        const { error: revisedUploadError } = await db.storage.from("rag-supplier-invoices").upload(revisedPath, revisedPdf, {
+          contentType: "application/pdf", upsert: false, cacheControl: "3600",
         });
         if (revisedUploadError) throw revisedUploadError;
         const now = new Date().toISOString();
         const { data: revisedRow, error: revisedUpdateError } = await db.from("supplier_invoices").update({
-          supplier_invoice_number: revisedNumber, invoice_date: revisedDate,
+          supplier_invoice_number: existing.reference, invoice_date: revisedDate,
           description: revisedDescription, amount: revisedAmount, currency: revisedCurrency,
           invoice_file_path: revisedPath, status: "pending_verification",
           review_notes: null, reviewed_by: null, reviewed_at: null, updated_at: now,
@@ -95,7 +163,7 @@ Deno.serve(async (req: Request) => {
         if (!revisedRow) return reply(409, { error: "This invoice has already been updated. Track it again to see its current status." });
         const { error: revisionEventError } = await db.from("supplier_invoice_events").insert({
           invoice_id: existing.id, event_type: "payee_resubmitted_corrected_invoice",
-          actor_type: "payee", details: { previous_reference: existing.reference, new_invoice_number: revisedNumber },
+          actor_type: "payee", details: { previous_reference: existing.reference, regenerated_invoice: true },
         });
         if (revisionEventError) throw revisionEventError;
         return reply(200, { success: true, reference: existing.reference, message: "Corrected invoice resubmitted for RAG verification." });
@@ -104,21 +172,15 @@ Deno.serve(async (req: Request) => {
       const name = clean(form.get("payee_name"), 120);
       const email = clean(form.get("payee_email"), 254).toLowerCase();
       const phone = clean(form.get("payee_phone"), 40);
-      const invoiceNo = clean(form.get("supplier_invoice_number"), 100);
       const invoiceDate = clean(form.get("invoice_date"), 10);
       const description = clean(form.get("description"), 2000);
       const currency = clean(form.get("currency") || "KES", 3).toUpperCase();
       const amount = Number(clean(form.get("amount"), 30));
-      const file = form.get("invoice_file");
-      if (!name || !email || !invoiceNo || !description || !validDate(invoiceDate) ||
+      if (!name || !email || !description || !validDate(invoiceDate) ||
           !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
           !Number.isFinite(amount) || amount <= 0 || amount > 1000000000 ||
-          !/^[A-Z]{3}$/.test(currency) || !(file instanceof File)) {
-        return reply(400, { error: "Complete all required fields and attach a valid invoice." });
-      }
-      const type = fileType(file);
-      if (!type || file.size < 1 || file.size > 10 * 1024 * 1024 || !(await signatureOk(file, type))) {
-        return reply(400, { error: "Invoice must be a valid PDF, JPG or PNG file no larger than 10 MB." });
+          !/^[A-Z]{3}$/.test(currency)) {
+        return reply(400, { error: "Complete all required invoice details." });
       }
       const ipHash = await hmac(salt, ip);
       const { data: allowed, error: rateError } = await db.rpc("check_submission_limit", { p_ip_hash: ipHash });
@@ -129,14 +191,18 @@ Deno.serve(async (req: Request) => {
       const tokenHash = await hmac(salt, token);
       const reference = "RAG-INV-" + new Date().getUTCFullYear() + "-" + randomHex(6).toUpperCase();
       const invoiceId = crypto.randomUUID();
-      const path = "invoices/" + invoiceId + "/invoice." + type;
-      const { error: uploadError } = await db.storage.from("rag-supplier-invoices").upload(path, file, {
-        contentType: file.type, upsert: false, cacheControl: "3600",
+      const path = "invoices/" + invoiceId + "/invoice.pdf";
+      const invoicePdf = await generateInvoicePdf({
+        reference, payeeName: name, payeeEmail: email, payeePhone: phone,
+        invoiceDate, description, currency, amount,
+      });
+      const { error: uploadError } = await db.storage.from("rag-supplier-invoices").upload(path, invoicePdf, {
+        contentType: "application/pdf", upsert: false, cacheControl: "3600",
       });
       if (uploadError) throw uploadError;
       const { error: insertError } = await db.from("supplier_invoices").insert({
         id: invoiceId, reference, payee_name: name, payee_email: email, payee_phone: phone || null,
-        supplier_invoice_number: invoiceNo, invoice_date: invoiceDate, amount, currency,
+        supplier_invoice_number: reference, invoice_date: invoiceDate, amount, currency,
         description, invoice_file_path: path, access_token_hash: tokenHash, status: "pending_verification",
       });
       if (insertError) {
