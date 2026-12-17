@@ -153,6 +153,7 @@ th{color:#536474;background:#f7f9f8}.actions{min-width:180px}.pill{display:inlin
 <button type="button" class="tab-button" role="tab" data-tab="supplier-invoices" aria-selected="false">Supplier invoices</button>
 <button type="button" class="tab-button" role="tab" data-tab="retirements" aria-selected="false">Retirements</button>
 <button type="button" class="tab-button" role="tab" data-tab="bank" aria-selected="false">Bank reconciliation</button>
+<button type="button" class="tab-button" role="tab" data-tab="budgets" aria-selected="false">Budgets</button>
 </nav>
 <section id="tab-overview" class="panel tab-panel active" role="tabpanel"><h2>Overview</h2><p class="muted">Your RAG staff workspace brings all financial accountability activities together. Use the tabs above to review records and complete your assigned actions. Both authorised staff members use this same workspace with their own login.</p><p class="muted">Select <strong>Refresh records</strong> above to update the information across the workspace.</p><details class="service-card" id="archived-records"><summary>Archived records (Coordinator only can restore)</summary><p class="muted">Archived records are hidden from active work lists but remain preserved with their original data and audit history. Restore a record to return it to the active list.</p><div class="table-wrap"><table><thead><tr><th>Record</th><th>Archived</th><th>Reason</th><th>Action</th></tr></thead><tbody id="archived-record-rows"><tr><td colspan="4">Loading…</td></tr></tbody></table></div></details></section>
 <section id="tab-vouchers" class="panel tab-panel" role="tabpanel"><h2>Voucher requests</h2><p class="muted">The database enforces the two-stage review sequence. Only requests awaiting your role's stage can be actioned.</p>
@@ -170,7 +171,32 @@ th{color:#536474;background:#f7f9f8}.actions{min-width:180px}.pill{display:inlin
 <form id="bank-upload-form"><div class="grid"><div><label for="bank-account">Bank account label (optional)</label><input id="bank-account" maxlength="120" placeholder="e.g. RAG Operations"></div><div><label for="bank-file">Statement file (CSV, XLS, XLSX; max 20 MB)</label><input id="bank-file" type="file" accept=".csv,.xls,.xlsx,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required></div></div><button id="bank-upload-button" type="submit">Upload statement</button></form>
 <div id="bank-preview" class="hidden"><h3>Review statement columns</h3><p id="bank-preview-summary" class="muted"></p><div id="bank-column-mapping" class="grid"></div><div class="table-wrap"><table><thead id="bank-preview-head"></thead><tbody id="bank-preview-rows"></tbody></table></div><button id="bank-import-button">Import transactions for review</button><button id="bank-cancel-preview" class="secondary">Cancel preview</button></div>
 <h3>Uploaded statements</h3><div class="table-wrap"><table><thead><tr><th>Statement</th><th>Format</th><th>Status</th><th>Rows</th><th>Uploaded</th><th>Action</th></tr></thead><tbody id="bank-import-rows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div>
-<h3>Bank transactions</h3><p class="muted">Verify each transaction first. Only verified debits can be matched to recorded voucher payments. Use a reason when ignoring a transaction or reversing a match.</p><div class="table-wrap"><table><thead><tr><th>Date / details</th><th>Amount</th><th>Type</th><th>Verification</th><th>Reconciliation</th><th>Review and actions</th></tr></thead><tbody id="bank-transaction-rows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></section>\n<section id="tab-supplier-invoices" class="panel tab-panel" role="tabpanel"><h2>Incoming supplier / payee invoices</h2><p class="muted">Invoices submitted to RAG appear here. The Coordinator and Assistant Coordinator can verify them, record RAG payments and review payee acknowledgements or disputes. Payment is made outside this system; recording it here does not initiate a transfer.</p><div class="table-wrap"><table><thead><tr><th>Reference / invoice</th><th>Payee</th><th>Amount</th><th>Status</th><th>Submitted</th><th>Staff action</th></tr></thead><tbody id="supplier-invoice-rows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></section>
+<h3>Bank transactions</h3><p class="muted">Verify each transaction first. Only verified debits can be matched to recorded voucher payments. Use a reason when ignoring a transaction or reversing a match.</p><div class="table-wrap"><table><thead><tr><th>Date / details</th><th>Amount</th><th>Type</th><th>Verification</th><th>Reconciliation</th><th>Review and actions</th></tr></thead><tbody id="bank-transaction-rows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></section>\n<section id="tab-budgets" class="panel tab-panel" role="tabpanel">
+<h2>Budgets and allocations</h2>
+<p class="muted">Add approved budget lines one at a time or import a CSV budget sheet. Budget records are planning allocations; bank statements remain evidence of actual bank activity. Payments are matched to projects using the exact project name recorded as the voucher department.</p>
+<details class="service-card" open><summary>Add one budget line</summary>
+<form id="budget-line-form">
+<div class="grid">
+<div><label for="budget-project">Project / funding stream</label><input id="budget-project" maxlength="160" required placeholder="e.g. SHA Evaluation"></div>
+<div><label for="budget-category">Budget category / line</label><input id="budget-category" maxlength="160" required placeholder="e.g. Coordination"></div>
+<div><label for="budget-amount">Allocated amount</label><input id="budget-amount" type="number" min="0.01" step="0.01" required></div>
+<div><label for="budget-currency">Currency</label><select id="budget-currency"><option>KES</option><option>USD</option><option>EUR</option><option>GBP</option><option>TZS</option><option>UGX</option></select></div>
+<div><label for="budget-start">Period starts (optional)</label><input id="budget-start" type="date"></div>
+<div><label for="budget-end">Period ends (optional)</label><input id="budget-end" type="date"></div>
+<div class="wide"><label for="budget-notes">Notes (optional)</label><textarea id="budget-notes" maxlength="2000" placeholder="Approval reference, funder, or other notes"></textarea></div>
+</div><button id="budget-save-button" type="submit">Save budget line</button>
+</form></details>
+<details class="service-card"><summary>Upload a budget sheet (CSV)</summary>
+<p class="muted">Save your approved budget spreadsheet as CSV first. Use the template to ensure the column names are correct. You can upload up to 500 budget lines at once.</p>
+<button type="button" class="secondary" id="budget-template-button">Download CSV template</button>
+<label for="budget-csv-file">Choose CSV budget file</label><input id="budget-csv-file" type="file" accept=".csv,text/csv">
+<button type="button" id="budget-import-button">Import budget lines</button>
+</details>
+<h3>Budget summary by project</h3><div class="table-wrap"><table><thead><tr><th>Project</th><th>Currency</th><th>Approved allocation</th><th>Payments recorded</th><th>Balance</th></tr></thead><tbody id="budget-summary-rows"><tr><td colspan="5">Loading…</td></tr></tbody></table></div>
+<h3>Budget lines</h3><div class="table-wrap"><table><thead><tr><th>Project</th><th>Category / line</th><th>Allocated</th><th>Period</th><th>Notes</th><th>Recorded</th></tr></thead><tbody id="budget-line-rows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div>
+<p class="muted">To compare expenditure, the project name on a voucher must match the project name in the budget. This summary compares approved allocations with payments recorded in RAG's voucher payment register; it does not replace bank reconciliation or retirement verification.</p>
+</section>
+<section id="tab-supplier-invoices" class="panel tab-panel" role="tabpanel"><h2>Incoming supplier / payee invoices</h2><p class="muted">Invoices submitted to RAG appear here. The Coordinator and Assistant Coordinator can verify them, record RAG payments and review payee acknowledgements or disputes. Payment is made outside this system; recording it here does not initiate a transfer.</p><div class="table-wrap"><table><thead><tr><th>Reference / invoice</th><th>Payee</th><th>Amount</th><th>Status</th><th>Submitted</th><th>Staff action</th></tr></thead><tbody id="supplier-invoice-rows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></section>
 <section id="tab-retirements" class="panel tab-panel" role="tabpanel"><h2>Retirement reports</h2><p class="muted">Review submitted retirement reports. Verification is restricted by the server to the Coordinator and Assistant Coordinator. The server checks that expenditure plus returned funds equals the confirmed payment.</p>
 <div class="table-wrap"><table><thead><tr><th>Voucher ID</th><th>Amount spent</th><th>Amount returned</th><th>Explanation</th><th>Status</th><th>Submitted</th><th>Verification</th></tr></thead><tbody id="retirement-rows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></section>
 </section></main>
@@ -587,6 +613,63 @@ async function loadSupplierInvoices(){
  }
  if(!body.children.length){const tr=document.createElement("tr"),td=cell("No supplier invoices have been submitted.");td.colSpan=6;tr.append(td);body.append(tr);}
 }
+function parseBudgetCsv(text){
+ const rows=[];let row=[],field="",quoted=false;
+ for(let i=0;i<text.length;i++){const ch=text[i],next=text[i+1];
+  if(ch==='"'&&quoted&&next==='"'){field+='"';i++;}
+  else if(ch==='"'){quoted=!quoted;}
+  else if(ch===','&&!quoted){row.push(field);field="";}
+  else if((ch==="\\n"||ch==="\\r")&&!quoted){if(ch==="\\r"&&next==="\\n")i++;row.push(field);if(row.some(v=>v.trim()!==""))rows.push(row);row=[];field="";}
+  else field+=ch;
+ }
+ row.push(field);if(row.some(v=>v.trim()!==""))rows.push(row);
+ if(quoted)throw new Error("The CSV file has an unclosed quotation mark.");
+ if(!rows.length)throw new Error("The CSV file is empty.");
+ const headers=rows.shift().map(v=>v.trim().toLowerCase());
+ const required=["project_name","budget_category","allocated_amount","currency"];
+ for(const h of required)if(!headers.includes(h))throw new Error("CSV is missing the required column: "+h);
+ return rows.map((values,index)=>{const item={};headers.forEach((h,i)=>item[h]=(values[i]||"").trim());
+  const amount=Number(item.allocated_amount);const currency=(item.currency||"KES").toUpperCase();
+  if(!item.project_name||!item.budget_category||!Number.isFinite(amount)||amount<=0)throw new Error("Invalid project, category or amount on CSV row "+(index+2)+".");
+  if(!["KES","USD","EUR","GBP","TZS","UGX"].includes(currency))throw new Error("Unsupported currency on CSV row "+(index+2)+".");
+  if(item.period_start&&item.period_end&&item.period_end<item.period_start)throw new Error("Period end is before period start on CSV row "+(index+2)+".");
+  return {project_name:item.project_name,budget_category:item.budget_category,allocated_amount:amount,currency,period_start:item.period_start||null,period_end:item.period_end||null,notes:item.notes||null,recorded_by:activeUserId};
+ });
+}
+async function loadBudgetRecords(){
+ const [b,p,v]=await Promise.all([
+  db.from("budget_allocations").select("id,project_name,budget_category,allocated_amount,currency,period_start,period_end,notes,created_at").order("created_at",{ascending:false}).limit(1000),
+  db.from("payments").select("voucher_id,amount_paid"),
+  db.from("vouchers").select("id,department,currency")
+ ]);
+ if(b.error)throw b.error;if(p.error)throw p.error;if(v.error)throw v.error;
+ const projectByVoucher=new Map((v.data||[]).map(x=>[x.id,{project:x.department||"Unassigned",currency:x.currency||"KES"}]));
+ const paidByProject=new Map();
+ (p.data||[]).forEach(x=>{const project=projectByVoucher.get(x.voucher_id);if(!project)return;const key=project.project+"|"+project.currency;paidByProject.set(key,(paidByProject.get(key)||0)+Number(x.amount_paid||0));});
+ const allocatedByProject=new Map();
+ (b.data||[]).forEach(x=>{const key=x.project_name+"|"+x.currency;allocatedByProject.set(key,(allocatedByProject.get(key)||0)+Number(x.allocated_amount||0));});
+ const summary=$("budget-summary-rows");summary.replaceChildren();
+ const keys=[...new Set([...allocatedByProject.keys(),...paidByProject.keys()])].sort();
+ keys.forEach(key=>{const [project,currency]=key.split("|");const allocated=allocatedByProject.get(key)||0,paid=paidByProject.get(key)||0;const tr=document.createElement("tr");tr.append(cell(project),cell(currency),cell(money(allocated,currency)),cell(money(paid,currency)),cell(money(allocated-paid,currency)));summary.append(tr);});
+ if(!summary.children.length){const tr=document.createElement("tr"),td=cell("No budget allocations have been entered yet.");td.colSpan=5;tr.append(td);summary.append(tr);}
+ const lines=$("budget-line-rows");lines.replaceChildren();
+ (b.data||[]).forEach(x=>{const tr=document.createElement("tr");const period=[x.period_start,x.period_end].filter(Boolean).join(" to ")||"Not specified";tr.append(cell(x.project_name),cell(x.budget_category),cell(money(x.allocated_amount,x.currency)),cell(period),cell(x.notes||"—"),cell(x.created_at?new Date(x.created_at).toLocaleDateString():"—"));lines.append(tr);});
+ if(!lines.children.length){const tr=document.createElement("tr"),td=cell("No budget lines found.");td.colSpan=6;tr.append(td);lines.append(tr);}
+}
+$("budget-line-form").addEventListener("submit",async e=>{e.preventDefault();const btn=$("budget-save-button");btn.disabled=true;try{
+ const project=$("budget-project").value.trim(),category=$("budget-category").value.trim(),amount=Number($("budget-amount").value),currency=$("budget-currency").value,start=$("budget-start").value||null,end=$("budget-end").value||null;
+ if(!project||!category||!Number.isFinite(amount)||amount<=0)throw new Error("Enter a project, category and positive amount.");
+ if(start&&end&&end<start)throw new Error("The period end cannot be before the start date.");
+ const {error}=await db.from("budget_allocations").insert({project_name:project,budget_category:category,allocated_amount:amount,currency,period_start:start,period_end:end,notes:$("budget-notes").value.trim()||null,recorded_by:activeUserId});
+ if(error)throw error;$("budget-line-form").reset();setStatus("Budget line saved.");await loadBudgetRecords();
+ }catch(err){setStatus("Budget line was not saved: "+err.message);}finally{btn.disabled=false;}
+});
+$("budget-template-button").addEventListener("click",()=>{const csv="project_name,budget_category,allocated_amount,currency,period_start,period_end,notes\\nExample Project,Coordination,25000,KES,2027-01-01,2027-03-31,Approved budget reference\\n";const blob=new Blob([csv],{type:"text/csv;charset=utf-8"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="rag-budget-template.csv";a.click();URL.revokeObjectURL(url);});
+$("budget-import-button").addEventListener("click",async()=>{const btn=$("budget-import-button");const file=$("budget-csv-file").files[0];if(!file){setStatus("Choose a CSV budget file first.");return;}if(file.size>5*1024*1024){setStatus("The CSV file must be 5 MB or smaller.");return;}btn.disabled=true;try{
+ const rows=parseBudgetCsv(await file.text());if(!rows.length)throw new Error("The CSV contains no budget lines.");if(rows.length>500)throw new Error("Upload no more than 500 budget lines at a time.");
+ const {error}=await db.from("budget_allocations").insert(rows);if(error)throw error;$("budget-csv-file").value="";setStatus(rows.length+" budget line(s) imported successfully.");await loadBudgetRecords();
+ }catch(err){setStatus("Budget import failed: "+err.message);}finally{btn.disabled=false;}
+});
 async function loadRecords(){
  setStatus("Loading vouchers and retirement reports…");
  const archived=await activeArchiveKeys();
@@ -637,7 +720,7 @@ async function loadRecords(){
   tr.append(action);rr.append(tr);
  });
  if(!rr.children.length){const tr=document.createElement("tr");tr.append(cell("No retirement reports found."));rr.append(tr);}
- await loadBankRecords();await loadSupplierInvoices();await loadArchivedRecords();setStatus("Records loaded. Active vouchers and retirement reports, supplier invoices and bank reconciliation records are up to date.");
+ await loadBankRecords();await loadSupplierInvoices();await loadArchivedRecords();await loadBudgetRecords();setStatus("Records loaded. Active vouchers and retirement reports, supplier invoices and bank reconciliation records are up to date.");
 }
 $("login-form").addEventListener("submit",async e=>{e.preventDefault();$("login-button").disabled=true;setStatus("Signing in…");try{
  const {data,error}=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error)throw error;await verifyStaff(data.user);
