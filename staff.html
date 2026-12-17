@@ -173,12 +173,13 @@ th{color:#536474;background:#f7f9f8}.actions{min-width:180px}.pill{display:inlin
 <h3>Uploaded statements</h3><div class="table-wrap"><table><thead><tr><th>Statement</th><th>Format</th><th>Status</th><th>Rows</th><th>Uploaded</th><th>Action</th></tr></thead><tbody id="bank-import-rows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div>
 <h3>Bank transactions</h3><p class="muted">Verify each transaction first. Only verified debits can be matched to recorded voucher payments. Use a reason when ignoring a transaction or reversing a match.</p><div class="table-wrap"><table><thead><tr><th>Date / details</th><th>Amount</th><th>Type</th><th>Verification</th><th>Reconciliation</th><th>Review and actions</th></tr></thead><tbody id="bank-transaction-rows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></section>\n<section id="tab-budgets" class="panel tab-panel" role="tabpanel">
 <h2>Budgets and allocations</h2>
-<p class="muted">Add approved budget lines one at a time or import a CSV budget sheet. Budget records are planning allocations; bank statements remain evidence of actual bank activity. Payments are matched to projects using the exact project name recorded as the voucher department.</p>
+<p class="muted">Enter the approved project budget first. Direct implementation activities are tracked separately from the shared Coordination and Contingency pools. The shared pools cover airtime reimbursements, stipends, administrative functions and miscellaneous costs. Monthly allocations are entered below as a breakdown of an approved line, not as additional project funding.</p>
 <details class="service-card" open><summary>Add one budget line</summary>
 <form id="budget-line-form">
 <div class="grid">
 <div><label for="budget-project">Project / funding stream</label><input id="budget-project" maxlength="160" required placeholder="e.g. SHA Evaluation"></div>
 <div><label for="budget-category">Budget category / line</label><input id="budget-category" maxlength="160" required placeholder="e.g. Coordination"></div>
+<div><label for="budget-type">Budget line type</label><select id="budget-type"><option value="activity">Direct implementation activity</option><option value="shared_operational_pool">Shared operational pool (Coordination / Contingency)</option></select></div>
 <div><label for="budget-amount">Allocated amount</label><input id="budget-amount" type="number" min="0.01" step="0.01" required></div>
 <div><label for="budget-currency">Currency</label><select id="budget-currency"><option>KES</option><option>USD</option><option>EUR</option><option>GBP</option><option>TZS</option><option>UGX</option></select></div>
 <div><label for="budget-start">Period starts (optional)</label><input id="budget-start" type="date"></div>
@@ -192,6 +193,16 @@ th{color:#536474;background:#f7f9f8}.actions{min-width:180px}.pill{display:inlin
 <label for="budget-csv-file">Choose CSV budget file</label><input id="budget-csv-file" type="file" accept=".csv,text/csv">
 <button type="button" id="budget-import-button">Import budget lines</button>
 </details>
+<h3>Monthly allocations</h3>
+<p class="muted">Break down an approved activity, Coordination or Contingency line into monthly amounts. A monthly breakdown cannot exceed its approved parent budget line and is not added again to the total project budget.</p>
+<details class="service-card" open><summary>Add a monthly allocation</summary>
+<form id="monthly-budget-form"><div class="grid">
+<div class="wide"><label for="monthly-budget-parent">Approved budget line</label><select id="monthly-budget-parent" required><option value="">Choose an approved budget line</option></select></div>
+<div><label for="monthly-budget-month">Month</label><input id="monthly-budget-month" type="month" required></div>
+<div><label for="monthly-budget-amount">Monthly amount</label><input id="monthly-budget-amount" type="number" min="0.01" step="0.01" required></div>
+<div class="wide"><label for="monthly-budget-notes">Notes (optional)</label><input id="monthly-budget-notes" maxlength="1000" placeholder="Purpose or planned monthly activities"></div>
+</div><button id="monthly-budget-save-button" type="submit">Save monthly allocation</button></form></details>
+<div class="table-wrap"><table><thead><tr><th>Approved budget line</th><th>Month</th><th>Monthly allocation</th><th>Notes</th></tr></thead><tbody id="monthly-budget-rows"><tr><td colspan="4">Loading…</td></tr></tbody></table></div>
 <h3>Budget summary by project</h3><div class="table-wrap"><table><thead><tr><th>Project</th><th>Currency</th><th>Budget period</th><th>Approved allocation</th><th>Payments recorded</th><th>Balance</th></tr></thead><tbody id="budget-summary-rows"><tr><td colspan="5">Loading…</td></tr></tbody></table></div>
 <h3>Budget lines</h3><div class="table-wrap"><table><thead><tr><th>Project</th><th>Category / line</th><th>Allocated</th><th>Period</th><th>Notes</th><th>Recorded</th></tr></thead><tbody id="budget-line-rows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div>
 <p class="muted">To compare expenditure, the project name on a voucher must match the project name in the budget. This summary compares approved allocations with payments recorded in RAG's voucher payment register; it does not replace bank reconciliation or retirement verification.</p>
@@ -633,16 +644,17 @@ function parseBudgetCsv(text){
   if(!item.project_name||!item.budget_category||!Number.isFinite(amount)||amount<=0)throw new Error("Invalid project, category or amount on CSV row "+(index+2)+".");
   if(!["KES","USD","EUR","GBP","TZS","UGX"].includes(currency))throw new Error("Unsupported currency on CSV row "+(index+2)+".");
   if(item.period_start&&item.period_end&&item.period_end<item.period_start)throw new Error("Period end is before period start on CSV row "+(index+2)+".");
-  return {project_name:item.project_name,budget_category:item.budget_category,allocated_amount:amount,currency,period_start:item.period_start||null,period_end:item.period_end||null,notes:item.notes||null,recorded_by:activeUserId};
+  const inferredPool=["coordination","contingency"].includes(item.budget_category.toLowerCase());const allocationType=(item.allocation_type|| (inferredPool?"shared_operational_pool":"activity")).toLowerCase();if(!["activity","shared_operational_pool"].includes(allocationType))throw new Error("Invalid allocation_type on CSV row "+(index+2)+".");return {project_name:item.project_name,budget_category:item.budget_category,allocation_type:inferredPool?"shared_operational_pool":allocationType,allocated_amount:amount,currency,period_start:item.period_start||null,period_end:item.period_end||null,notes:item.notes||null,recorded_by:activeUserId};
  });
 }
 async function loadBudgetRecords(){
- const [b,p,v]=await Promise.all([
-  db.from("budget_allocations").select("id,project_name,budget_category,allocated_amount,currency,period_start,period_end,notes,created_at").order("created_at",{ascending:false}).limit(1000),
+ const [b,p,v,m]=await Promise.all([
+  db.from("budget_allocations").select("id,project_name,budget_category,allocation_type,allocated_amount,currency,period_start,period_end,notes,created_at").order("created_at",{ascending:false}).limit(1000),
   db.from("payments").select("voucher_id,amount_paid,payment_date"),
-  db.from("vouchers").select("id,department,currency")
+  db.from("vouchers").select("id,department,currency"),
+  db.from("budget_monthly_allocations").select("id,budget_allocation_id,allocation_month,allocated_amount,notes,created_at").order("allocation_month",{ascending:false})
  ]);
- if(b.error)throw b.error;if(p.error)throw p.error;if(v.error)throw v.error;
+ if(b.error)throw b.error;if(p.error)throw p.error;if(v.error)throw v.error;if(m.error)throw m.error;
  const projectByVoucher=new Map((v.data||[]).map(x=>[x.id,{project:x.department||"Unassigned",currency:x.currency||"KES"}]));
  const paidByProject=new Map();
  (p.data||[]).forEach(x=>{const project=projectByVoucher.get(x.voucher_id);if(!project)return;const key=project.project+"|"+project.currency;if(!paidByProject.has(key))paidByProject.set(key,[]);paidByProject.get(key).push({amount:Number(x.amount_paid||0),date:x.payment_date});});
@@ -656,6 +668,13 @@ async function loadBudgetRecords(){
   const tr=document.createElement("tr");tr.append(cell(g.project),cell(g.currency),cell(period),cell(money(g.allocated,g.currency)),cell(money(paid,g.currency)),cell(money(g.allocated-paid,g.currency)));summary.append(tr);
  });
  if(!summary.children.length){const tr=document.createElement("tr"),td=cell("No budget allocations have been entered yet.");td.colSpan=6;tr.append(td);summary.append(tr);}
+ const parentSelect=$("monthly-budget-parent");const prior=parentSelect.value;parentSelect.replaceChildren(new Option("Choose an approved budget line",""));
+ (b.data||[]).forEach(x=>{const opt=new Option(x.project_name+" — "+x.budget_category+" ("+money(x.allocated_amount,x.currency)+")",x.id);parentSelect.add(opt);});
+ if(prior&&(b.data||[]).some(x=>x.id===prior))parentSelect.value=prior;
+ const monthlyRows=$("monthly-budget-rows");monthlyRows.replaceChildren();
+ const parentById=new Map((b.data||[]).map(x=>[x.id,x]));
+ (m.data||[]).forEach(x=>{const parent=parentById.get(x.budget_allocation_id);const tr=document.createElement("tr");const month=String(x.allocation_month).slice(0,7);tr.append(cell(parent?parent.project_name+" — "+parent.budget_category:"Budget line unavailable"),cell(month),cell(money(x.allocated_amount,parent?.currency||"KES")),cell(x.notes||"—"));monthlyRows.append(tr);});
+ if(!monthlyRows.children.length){const tr=document.createElement("tr"),td=cell("No monthly allocations entered yet.");td.colSpan=4;tr.append(td);monthlyRows.append(tr);}
  const lines=$("budget-line-rows");lines.replaceChildren();
  (b.data||[]).forEach(x=>{const tr=document.createElement("tr");const period=[x.period_start,x.period_end].filter(Boolean).join(" to ")||"Not specified";tr.append(cell(x.project_name),cell(x.budget_category),cell(money(x.allocated_amount,x.currency)),cell(period),cell(x.notes||"—"),cell(x.created_at?new Date(x.created_at).toLocaleDateString():"—"));lines.append(tr);});
  if(!lines.children.length){const tr=document.createElement("tr"),td=cell("No budget lines found.");td.colSpan=6;tr.append(td);lines.append(tr);}
@@ -664,11 +683,19 @@ $("budget-line-form").addEventListener("submit",async e=>{e.preventDefault();con
  const project=$("budget-project").value.trim(),category=$("budget-category").value.trim(),amount=Number($("budget-amount").value),currency=$("budget-currency").value,start=$("budget-start").value||null,end=$("budget-end").value||null;
  if(!project||!category||!Number.isFinite(amount)||amount<=0)throw new Error("Enter a project, category and positive amount.");
  if(start&&end&&end<start)throw new Error("The period end cannot be before the start date.");
- const {error}=await db.from("budget_allocations").insert({project_name:project,budget_category:category,allocated_amount:amount,currency,period_start:start,period_end:end,notes:$("budget-notes").value.trim()||null,recorded_by:activeUserId});
+ const allocationType=$("budget-type").value;const inferredPool=["coordination","contingency"].includes(category.toLowerCase());const {error}=await db.from("budget_allocations").insert({project_name:project,budget_category:category,allocation_type:inferredPool?"shared_operational_pool":allocationType,allocated_amount:amount,currency,period_start:start,period_end:end,notes:$("budget-notes").value.trim()||null,recorded_by:activeUserId});
  if(error)throw error;$("budget-line-form").reset();setStatus("Budget line saved.");await loadBudgetRecords();
  }catch(err){setStatus("Budget line was not saved: "+err.message);}finally{btn.disabled=false;}
 });
-$("budget-template-button").addEventListener("click",()=>{const csv="project_name,budget_category,allocated_amount,currency,period_start,period_end,notes\nExample Project,Coordination,25000,KES,2027-01-01,2027-03-31,Approved budget reference\n";const blob=new Blob([csv],{type:"text/csv;charset=utf-8"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="rag-budget-template.csv";a.click();URL.revokeObjectURL(url);});
+$("monthly-budget-form").addEventListener("submit",async e=>{e.preventDefault();const btn=$("monthly-budget-save-button");btn.disabled=true;try{
+ const parentId=$("monthly-budget-parent").value,month=$("monthly-budget-month").value,amount=Number($("monthly-budget-amount").value);
+ if(!parentId||!month||!Number.isFinite(amount)||amount<=0)throw new Error("Choose an approved budget line, month and positive amount.");
+ const monthDate=month+"-01";
+ const {error}=await db.from("budget_monthly_allocations").insert({budget_allocation_id:parentId,allocation_month:monthDate,allocated_amount:amount,notes:$("monthly-budget-notes").value.trim()||null,recorded_by:activeUserId});
+ if(error)throw error;$("monthly-budget-form").reset();setStatus("Monthly allocation saved.");await loadBudgetRecords();
+ }catch(err){setStatus("Monthly allocation was not saved: "+err.message);}finally{btn.disabled=false;}
+});
+$("budget-template-button").addEventListener("click",()=>{const csv="project_name,budget_category,allocation_type,allocated_amount,currency,period_start,period_end,notes\nExample Project,Coordination,shared_operational_pool,25000,KES,2027-01-01,2027-03-31,Shared pool for airtime stipends administration and miscellaneous\n";const blob=new Blob([csv],{type:"text/csv;charset=utf-8"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="rag-budget-template.csv";a.click();URL.revokeObjectURL(url);});
 $("budget-import-button").addEventListener("click",async()=>{const btn=$("budget-import-button");const file=$("budget-csv-file").files[0];if(!file){setStatus("Choose a CSV budget file first.");return;}if(file.size>5*1024*1024){setStatus("The CSV file must be 5 MB or smaller.");return;}btn.disabled=true;try{
  const rows=parseBudgetCsv(await file.text());if(!rows.length)throw new Error("The CSV contains no budget lines.");if(rows.length>500)throw new Error("Upload no more than 500 budget lines at a time.");
  const {error}=await db.from("budget_allocations").insert(rows);if(error)throw error;$("budget-csv-file").value="";setStatus(rows.length+" budget line(s) imported successfully.");await loadBudgetRecords();
