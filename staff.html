@@ -18,6 +18,13 @@ button.secondary{background:#e8efec;color:#173b35}button:disabled{opacity:.55;cu
 .table-wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:700px}th,td{text-align:left;padding:10px;border-bottom:1px solid #e7ece9;font-size:13px;vertical-align:top}
 th{color:#536474;background:#f7f9f8}.actions{min-width:180px}.pill{display:inline-block;padding:4px 8px;background:#edf2f0;border-radius:20px;font-size:12px}
 #login-card{max-width:440px;margin:35px auto}
+
+.tab-nav{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 18px}
+.tab-button{background:#e8efec;color:#173b35;border:1px solid #d5e1dc;margin:0;padding:11px 14px}
+.tab-button[aria-selected="true"]{background:#173b35;color:#fff}
+.tab-panel{display:none}
+.tab-panel.active{display:block}
+@media(max-width:600px){.tab-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.tab-button{width:100%;padding:12px 8px}}
 </style></head>
 <body>
 <header><h1>Representation and Accountability Group</h1><p>Secure staff workspace</p></header>
@@ -35,9 +42,18 @@ th{color:#536474;background:#f7f9f8}.actions{min-width:180px}.pill{display:inlin
 <button id="refresh-button" class="secondary">Refresh records</button><button id="signout-button" class="secondary">Sign out</button>
 </div>
 <div id="status" role="status" aria-live="polite">Signed in.</div>
-<section class="panel"><h2>Voucher requests</h2><p class="muted">The database enforces the two-stage review sequence. Only requests awaiting your role's stage can be actioned.</p>
+<nav class="tab-nav" role="tablist" aria-label="Staff workspace sections">
+<button type="button" class="tab-button" role="tab" data-tab="overview" aria-selected="true">Overview</button>
+<button type="button" class="tab-button" role="tab" data-tab="vouchers" aria-selected="false">Vouchers</button>
+<button type="button" class="tab-button" role="tab" data-tab="payments" aria-selected="false">Payments</button>
+<button type="button" class="tab-button" role="tab" data-tab="supplier-invoices" aria-selected="false">Supplier invoices</button>
+<button type="button" class="tab-button" role="tab" data-tab="retirements" aria-selected="false">Retirements</button>
+<button type="button" class="tab-button" role="tab" data-tab="bank" aria-selected="false">Bank reconciliation</button>
+</nav>
+<section id="tab-overview" class="panel tab-panel active" role="tabpanel"><h2>Overview</h2><p class="muted">Your RAG staff workspace brings all financial accountability activities together. Use the tabs above to review records and complete your assigned actions. Both authorised staff members use this same workspace with their own login.</p><p class="muted">Select <strong>Refresh records</strong> above to update the information across the workspace.</p></section>
+<section id="tab-vouchers" class="panel tab-panel" role="tabpanel"><h2>Voucher requests</h2><p class="muted">The database enforces the two-stage review sequence. Only requests awaiting your role's stage can be actioned.</p>
 <div class="table-wrap"><table><thead><tr><th>Voucher</th><th>Submitted by</th><th>Purpose / description</th><th>Amount</th><th>Status</th><th class="actions">Review</th></tr></thead><tbody id="voucher-rows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></section>
-<section class="panel"><h2>Record a payment</h2><p class="muted">Payment recording is available only for approved vouchers. The database function checks the approved amount.</p>
+<section id="tab-payments" class="panel tab-panel" role="tabpanel"><h2>Record a payment</h2><p class="muted">Payment recording is available only for approved vouchers. The database function checks the approved amount.</p>
 <form id="payment-form">
 <div class="grid"><div><label for="payment-voucher">Approved voucher</label><select id="payment-voucher" required><option value="">Select an approved voucher</option></select></div>
 <div><label for="payment-date">Payment date</label><input id="payment-date" type="date" required></div>
@@ -45,13 +61,13 @@ th{color:#536474;background:#f7f9f8}.actions{min-width:180px}.pill{display:inlin
 <div><label for="payment-method">Payment method</label><select id="payment-method" required><option value="">Choose method</option><option>Bank transfer</option><option>Mobile money</option><option>Cash</option><option>Cheque</option><option>Other</option></select></div>
 <div class="wide"><label for="payment-reference">Payment reference</label><input id="payment-reference" maxlength="160" placeholder="Transaction or cheque reference" required></div><div class="wide"><label for="payment-proof">Proof of payment (PDF, JPG or PNG; max 10 MB)</label><input id="payment-proof" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required></div></div>
 <button id="payment-button" type="submit">Record payment</button></form></section>
-<section class="panel"><h2>Bank statements and reconciliation</h2>
+<section id="tab-bank" class="panel tab-panel" role="tabpanel"><h2>Bank statements and reconciliation</h2>
 <p class="muted">Upload CSV or Excel statements for transaction extraction. PDF and image files can be stored, but automated OCR is not currently enabled. Every imported transaction must be checked by an authorised staff member before matching. Suggested matches are never automatic.</p>
 <form id="bank-upload-form"><div class="grid"><div><label for="bank-account">Bank account label (optional)</label><input id="bank-account" maxlength="120" placeholder="e.g. RAG Operations"></div><div><label for="bank-file">Statement file (CSV, XLS, XLSX; max 20 MB)</label><input id="bank-file" type="file" accept=".csv,.xls,.xlsx,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required></div></div><button id="bank-upload-button" type="submit">Upload statement</button></form>
 <div id="bank-preview" class="hidden"><h3>Review statement columns</h3><p id="bank-preview-summary" class="muted"></p><div id="bank-column-mapping" class="grid"></div><div class="table-wrap"><table><thead id="bank-preview-head"></thead><tbody id="bank-preview-rows"></tbody></table></div><button id="bank-import-button">Import transactions for review</button><button id="bank-cancel-preview" class="secondary">Cancel preview</button></div>
 <h3>Uploaded statements</h3><div class="table-wrap"><table><thead><tr><th>Statement</th><th>Format</th><th>Status</th><th>Rows</th><th>Uploaded</th><th>Action</th></tr></thead><tbody id="bank-import-rows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div>
-<h3>Bank transactions</h3><p class="muted">Verify each transaction first. Only verified debits can be matched to recorded voucher payments. Use a reason when ignoring a transaction or reversing a match.</p><div class="table-wrap"><table><thead><tr><th>Date / details</th><th>Amount</th><th>Type</th><th>Verification</th><th>Reconciliation</th><th>Review and actions</th></tr></thead><tbody id="bank-transaction-rows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></section>\n<section class="panel" id="supplier-invoice-panel"><h2>Incoming supplier / payee invoices</h2><p class="muted">Invoices submitted to RAG appear here. The Coordinator and Assistant Coordinator can verify them, record RAG payments and review payee acknowledgements or disputes. Payment is made outside this system; recording it here does not initiate a transfer.</p><div class="table-wrap"><table><thead><tr><th>Reference / invoice</th><th>Payee</th><th>Amount</th><th>Status</th><th>Submitted</th><th>Staff action</th></tr></thead><tbody id="supplier-invoice-rows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></section>
-<section class="panel"><h2>Retirement reports</h2><p class="muted">Review submitted retirement reports. Verification is restricted by the server to the Coordinator and Assistant Coordinator. The server checks that expenditure plus returned funds equals the confirmed payment.</p>
+<h3>Bank transactions</h3><p class="muted">Verify each transaction first. Only verified debits can be matched to recorded voucher payments. Use a reason when ignoring a transaction or reversing a match.</p><div class="table-wrap"><table><thead><tr><th>Date / details</th><th>Amount</th><th>Type</th><th>Verification</th><th>Reconciliation</th><th>Review and actions</th></tr></thead><tbody id="bank-transaction-rows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></section>\n<section id="tab-supplier-invoices" class="panel tab-panel" role="tabpanel"><h2>Incoming supplier / payee invoices</h2><p class="muted">Invoices submitted to RAG appear here. The Coordinator and Assistant Coordinator can verify them, record RAG payments and review payee acknowledgements or disputes. Payment is made outside this system; recording it here does not initiate a transfer.</p><div class="table-wrap"><table><thead><tr><th>Reference / invoice</th><th>Payee</th><th>Amount</th><th>Status</th><th>Submitted</th><th>Staff action</th></tr></thead><tbody id="supplier-invoice-rows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></section>
+<section id="tab-retirements" class="panel tab-panel" role="tabpanel"><h2>Retirement reports</h2><p class="muted">Review submitted retirement reports. Verification is restricted by the server to the Coordinator and Assistant Coordinator. The server checks that expenditure plus returned funds equals the confirmed payment.</p>
 <div class="table-wrap"><table><thead><tr><th>Voucher ID</th><th>Amount spent</th><th>Amount returned</th><th>Explanation</th><th>Status</th><th>Submitted</th><th>Verification</th></tr></thead><tbody id="retirement-rows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></section>
 </section></main>
 <script>
@@ -63,6 +79,12 @@ const statusBox=$("status");
 let activeRole=null;let activeUserId=null;let approvedVouchers=[];
 
 function setStatus(message){statusBox.textContent=message;}
+function activateStaffTab(name){
+ document.querySelectorAll(".tab-button").forEach(button=>{const selected=button.dataset.tab===name;button.setAttribute("aria-selected",selected?"true":"false");});
+ document.querySelectorAll(".tab-panel").forEach(panel=>panel.classList.toggle("active",panel.id==="tab-"+name));
+}
+document.querySelectorAll(".tab-button").forEach(button=>button.addEventListener("click",()=>activateStaffTab(button.dataset.tab)));
+
 function cell(value){const td=document.createElement("td");td.textContent=value==null?"—":String(value);return td;}
 function money(amount,currency="KES"){return new Intl.NumberFormat("en-KE",{style:"currency",currency}).format(Number(amount||0));}
 async function verifyStaff(user){
