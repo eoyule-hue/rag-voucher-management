@@ -95,6 +95,7 @@ th{color:#536474;background:#f7f9f8}.actions{min-width:180px}.pill{display:inlin
 <button type="button" class="tab-button" role="tab" data-tab="supplier-invoices" aria-selected="false">Invoices</button>
 <button type="button" class="tab-button" role="tab" data-tab="receipts" aria-selected="false">Receipts</button>
 <button type="button" class="tab-button" role="tab" data-tab="approvals" aria-selected="false">Approvals</button>
+<button type="button" class="tab-button" role="tab" data-tab="reports" aria-selected="false">Reports</button>
 <button type="button" class="tab-button" role="tab" data-tab="bank" aria-selected="false">Statements</button>
 <button type="button" class="tab-button" role="tab" data-tab="budgets" aria-selected="false">Budget</button>
 <button type="button" class="tab-button" role="tab" data-tab="documents" aria-selected="false">Financial documents</button>
@@ -118,6 +119,7 @@ th{color:#536474;background:#f7f9f8}.actions{min-width:180px}.pill{display:inlin
 <div class="wide"><label for="payment-reference">Payment reference</label><input id="payment-reference" maxlength="160" placeholder="Transaction or cheque reference" required></div><div class="wide"><label for="payment-proof">Proof of payment (PDF, JPG or PNG; max 10 MB)</label><input id="payment-proof" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required></div></div>
 <button id="payment-button" type="submit">Record payment</button></form></section>
 <section id="tab-approvals" class="panel tab-panel" role="tabpanel"><h2>Invoice approvals</h2><p><button type="button" class="secondary" id="export-approvals-pdf">Export approval report (PDF)</button></p><p class="muted">Invoices awaiting verification or correction appear here. Open the invoice register to review the document and approve, return or reject it.</p><div class="table-wrap"><table><thead><tr><th>Invoice</th><th>Payee</th><th>Amount</th><th>Current stage</th><th>Action</th></tr></thead><tbody id="invoice-approval-rows"><tr><td colspan="5">Loading…</td></tr></tbody></table></div></section>
+<section id="tab-reports" class="panel tab-panel" role="tabpanel"><h2>Financial reports</h2><p class="muted">Generate and permanently store the latest approval and budget reports. Each report is saved in Financial Documents and can be opened or downloaded again later.</p><div class="service-card"><h3>Invoice approval and verification</h3><p class="muted">Includes submitted invoices, review decisions, notes, payment records, payee acknowledgements and recorded activity history.</p><button type="button" id="export-approval-report-pdf">Generate approval report (PDF)</button></div><div class="service-card"><h3>Approved budget and allocations</h3><p class="muted">Includes budget lines, monthly allocations and verified bank debits linked to each budget line.</p><button type="button" id="export-budget-report-pdf">Generate budget report (PDF)</button></div><p><button type="button" class="secondary" id="open-financial-documents">View saved reports and documents</button></p></section>
 <section id="tab-receipts" class="panel tab-panel" role="tabpanel"><h2>Receipts and payment evidence</h2><p class="muted">This register shows payments recorded against incoming invoices, the payment proof retained by RAG, and the payee's confirmation of receipt.</p><div class="table-wrap"><table><thead><tr><th>Invoice / payee</th><th>Amount paid</th><th>Payment date</th><th>Reference</th><th>Recipient confirmation</th><th>Evidence</th></tr></thead><tbody id="financial-receipt-rows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></section>
 <section id="tab-documents" class="panel tab-panel" role="tabpanel"><h2>Financial document vault</h2><p class="muted">Permanent copies of invoices, payment proof, receipts, bank statements and other financial documents are retained here. Access is restricted to authorised RAG staff.</p><div class="table-wrap"><table><thead><tr><th>Document</th><th>Type</th><th>Linked record</th><th>Stored</th><th>Action</th></tr></thead><tbody id="financial-document-rows"><tr><td colspan="5">Loading…</td></tr></tbody></table></div></section>
 <section id="tab-bank" class="panel tab-panel" role="tabpanel"><h2>Bank statements and reconciliation</h2>
@@ -215,6 +217,9 @@ async function exportFinancialReport(reportType,buttonId){
 }
 $("export-approvals-pdf").addEventListener("click",()=>exportFinancialReport("approvals","export-approvals-pdf"));
 $("export-budget-pdf").addEventListener("click",()=>exportFinancialReport("budget","export-budget-pdf"));
+$("export-approval-report-pdf").addEventListener("click",()=>exportFinancialReport("approvals","export-approval-report-pdf"));
+$("export-budget-report-pdf").addEventListener("click",()=>exportFinancialReport("budget","export-budget-report-pdf"));
+$("open-financial-documents").addEventListener("click",()=>{activateStaffTab("documents");loadFinancialDocuments().catch(e=>setStatus("Could not load documents: "+e.message));});
 async function loadFinancialDocuments(){
  const {data,error}=await db.from("financial_documents").select("id,document_type,related_table,related_record_id,file_name,storage_path,storage_bucket,mime_type,created_at").order("created_at",{ascending:false}).limit(500);
  if(error)throw error;
@@ -855,7 +860,7 @@ async function loadRecords(){
   tr.append(action);rr.append(tr);
  });
  if(!rr.children.length){const tr=document.createElement("tr");tr.append(cell("No retirement reports found."));rr.append(tr);}
- await loadBankRecords();await loadSupplierInvoices();await loadArchivedRecords();await loadBudgetRecords();await loadRagIssuedInvoices();setStatus("Records loaded. Issued invoices and receipts are up to date.");
+ await loadBankRecords();await loadSupplierInvoices();await loadInvoiceApprovals();await loadArchivedRecords();await loadBudgetRecords();await loadRagIssuedInvoices();setStatus("Records loaded. Invoices, approvals, statements and budgets are up to date.");
 }
 $("login-form").addEventListener("submit",async e=>{e.preventDefault();$("login-button").disabled=true;setStatus("Signing in…");try{
  const {data,error}=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error)throw error;await verifyStaff(data.user);
