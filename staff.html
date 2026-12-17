@@ -12,7 +12,7 @@ h2{font-size:19px;color:#173b35;margin:0 0 14px}label{display:block;font-size:14
 input,select,textarea{width:100%;padding:11px;border:1px solid #cbd5df;border-radius:7px;font:inherit;background:white}
 textarea{min-height:75px;resize:vertical}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
 button{border:0;border-radius:7px;padding:11px 15px;background:#173b35;color:white;font-weight:bold;cursor:pointer;margin:8px 6px 0 0}
-button.secondary{background:#e8efec;color:#173b35}button:disabled{opacity:.55;cursor:wait}
+button.secondary{background:#e8efec;color:#173b35}button.archive-button{background:#fff0ed;color:#9b2c20;border:1px solid #f0c7c0;padding:7px 10px}button:disabled{opacity:.55;cursor:wait}
 #status{padding:12px;background:#edf2f0;border-radius:8px;white-space:pre-wrap;margin:12px 0}
 .hidden{display:none!important}.muted{color:#687786;font-size:13px}.role{font-weight:bold}
 .table-wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:700px}th,td{text-align:left;padding:10px;border-bottom:1px solid #e7ece9;font-size:13px;vertical-align:top}
@@ -154,7 +154,7 @@ th{color:#536474;background:#f7f9f8}.actions{min-width:180px}.pill{display:inlin
 <button type="button" class="tab-button" role="tab" data-tab="retirements" aria-selected="false">Retirements</button>
 <button type="button" class="tab-button" role="tab" data-tab="bank" aria-selected="false">Bank reconciliation</button>
 </nav>
-<section id="tab-overview" class="panel tab-panel active" role="tabpanel"><h2>Overview</h2><p class="muted">Your RAG staff workspace brings all financial accountability activities together. Use the tabs above to review records and complete your assigned actions. Both authorised staff members use this same workspace with their own login.</p><p class="muted">Select <strong>Refresh records</strong> above to update the information across the workspace.</p></section>
+<section id="tab-overview" class="panel tab-panel active" role="tabpanel"><h2>Overview</h2><p class="muted">Your RAG staff workspace brings all financial accountability activities together. Use the tabs above to review records and complete your assigned actions. Both authorised staff members use this same workspace with their own login.</p><p class="muted">Select <strong>Refresh records</strong> above to update the information across the workspace.</p><details class="service-card" id="archived-records"><summary>Archived records (Coordinator only can restore)</summary><p class="muted">Archived records are hidden from active work lists but remain preserved with their original data and audit history. Restore a record to return it to the active list.</p><div class="table-wrap"><table><thead><tr><th>Record</th><th>Archived</th><th>Reason</th><th>Action</th></tr></thead><tbody id="archived-record-rows"><tr><td colspan="4">Loading…</td></tr></tbody></table></div></details></section>
 <section id="tab-vouchers" class="panel tab-panel" role="tabpanel"><h2>Voucher requests</h2><p class="muted">The database enforces the two-stage review sequence. Only requests awaiting your role's stage can be actioned.</p>
 <div class="table-wrap"><table><thead><tr><th>Voucher</th><th>Submitted by</th><th>Purpose / description</th><th>Amount</th><th>Status</th><th class="actions">Review</th></tr></thead><tbody id="voucher-rows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></section>
 <section id="tab-payments" class="panel tab-panel" role="tabpanel"><h2>Record a payment</h2><p class="muted">Payment recording is available only for approved vouchers. The database function checks the approved amount.</p>
@@ -446,6 +446,46 @@ document.querySelectorAll(".tab-button").forEach(button=>button.addEventListener
 
 function cell(value){const td=document.createElement("td");td.textContent=value==null?"—":String(value);return td;}
 function money(amount,currency="KES"){return new Intl.NumberFormat("en-KE",{style:"currency",currency}).format(Number(amount||0));}
+async function activeArchiveKeys(){
+ const {data,error}=await db.from("record_archives").select("entity_type,record_id").is("restored_at",null);
+ if(error)throw error;
+ return new Set((data||[]).map(x=>x.entity_type+":"+x.record_id));
+}
+function archiveButton(type,id,label){
+ if(activeRole!=="coordinator")return null;
+ const b=document.createElement("button");b.type="button";b.className="archive-button";b.textContent="🗑";b.title="Archive "+label;b.setAttribute("aria-label","Archive "+label);
+ b.addEventListener("click",()=>archiveRecord(type,id,label,b));return b;
+}
+async function archiveRecord(type,id,label,button){
+ const reason=window.prompt("Why are you archiving this "+label+"? (At least 5 characters)");
+ if(reason===null)return;
+ if(reason.trim().length<5){setStatus("Please enter an archive reason of at least 5 characters.");return;}
+ if(!window.confirm("Archive this "+label+"? It will disappear from active lists, but its financial records and audit history will be preserved."))return;
+ button.disabled=true;
+ try{const {data,error}=await db.rpc("archive_financial_record",{p_entity_type:type,p_record_id:id,p_reason:reason.trim()});if(error)throw error;setStatus(label+" archived. Original records and linked evidence have been preserved.");await loadRecords();}
+ catch(e){setStatus("Could not archive "+label+": "+e.message);button.disabled=false;}
+}
+async function loadArchivedRecords(){
+ const body=$("archived-record-rows");if(!body)return;
+ const {data,error}=await db.from("record_archives").select("id,entity_type,record_id,record_snapshot,archive_reason,archived_at,restored_at").order("archived_at",{ascending:false}).limit(200);
+ if(error)throw error;body.replaceChildren();
+ const names={voucher:"Voucher",supplier_invoice:"Supplier invoice",retirement_report:"Retirement report",bank_statement:"Bank statement",bank_transaction:"Bank transaction"};
+ (data||[]).forEach(item=>{
+  const snap=item.record_snapshot||{};
+  const label=item.entity_type==="voucher"?(snap.voucher_number||snap.id):
+   item.entity_type==="supplier_invoice"?(snap.reference||snap.supplier_invoice_number||snap.id):
+   item.entity_type==="retirement_report"?("Voucher "+(snap.voucher_id||"")):
+   item.entity_type==="bank_statement"?(snap.file_name||snap.id):
+   (snap.transaction_date||"")+" "+(snap.description||snap.reference||snap.id);
+  const tr=document.createElement("tr");tr.append(cell(names[item.entity_type]+" · "+label),cell(new Date(item.archived_at).toLocaleString()),cell(item.archive_reason));
+  const td=document.createElement("td");
+  if(item.restored_at){td.textContent="Restored "+new Date(item.restored_at).toLocaleString();}
+  else if(activeRole==="coordinator"){const b=document.createElement("button");b.type="button";b.className="secondary";b.textContent="Restore";b.addEventListener("click",async()=>{if(!window.confirm("Restore this record to its active list?"))return;b.disabled=true;try{const {error:e}=await db.rpc("restore_archived_record",{p_archive_id:item.id});if(e)throw e;setStatus("Record restored.");await loadRecords();}catch(e){setStatus("Could not restore record: "+e.message);b.disabled=false;}});td.append(b);}
+  else td.textContent="Coordinator restore only";
+  tr.append(td);body.append(tr);
+ });
+ if(!body.children.length){const tr=document.createElement("tr"),td=cell("No archived records.");td.colSpan=4;tr.append(td);body.append(tr);}
+}
 async function verifyStaff(user){
  const {data:profile,error}=await db.from("profiles").select("full_name,role").eq("id",user.id).maybeSingle();
  if(error)throw error;
@@ -478,16 +518,17 @@ async function edgeCall(name,body,formData){
  const result=await response.json();if(!response.ok||result.success===false)throw new Error(result.error||result.message||"Request failed.");return result;
 }
 async function loadBankRecords(){
+ const archived=await activeArchiveKeys();
  const [imports,transactions]=await Promise.all([
   db.from("bank_statement_imports").select("id,file_name,source_format,extraction_status,row_count,imported_at").order("imported_at",{ascending:false}).limit(50),
   db.from("bank_transactions").select("id,import_id,transaction_date,description,reference,amount,transaction_type,verification_status,reconciliation_status,review_note,matched_payment_id").order("transaction_date",{ascending:false}).limit(200)
  ]);
  if(imports.error)throw imports.error;if(transactions.error)throw transactions.error;
  const ir=$("bank-import-rows");ir.replaceChildren();
- (imports.data||[]).forEach(item=>{const tr=document.createElement("tr");tr.append(cell(item.file_name),cell(item.source_format),cell(item.extraction_status),cell(item.row_count),cell(item.imported_at?new Date(item.imported_at).toLocaleString():"—"));const td=document.createElement("td");if(["csv","excel"].includes(item.source_format)&&item.extraction_status!=="verified"){const b=document.createElement("button");b.textContent="Preview / map";b.addEventListener("click",()=>previewBankStatement(item.id));td.append(b);}else td.textContent="No extraction action";tr.append(td);ir.append(tr);});
+ (imports.data||[]).filter(item=>!archived.has("bank_statement:"+item.id)).forEach(item=>{const tr=document.createElement("tr");tr.append(cell(item.file_name),cell(item.source_format),cell(item.extraction_status),cell(item.row_count),cell(item.imported_at?new Date(item.imported_at).toLocaleString():"—"));const td=document.createElement("td");if(["csv","excel"].includes(item.source_format)&&item.extraction_status!=="verified"){const b=document.createElement("button");b.textContent="Preview / map";b.addEventListener("click",()=>previewBankStatement(item.id));td.append(b);}else td.append(document.createTextNode("No extraction action"));const ab=archiveButton("bank_statement",item.id,"bank statement "+item.file_name);if(ab)td.append(ab);tr.append(td);ir.append(tr);});
  if(!ir.children.length){const tr=document.createElement("tr");tr.append(cell("No statements uploaded."));ir.append(tr);}
  const br=$("bank-transaction-rows");br.replaceChildren();
- (transactions.data||[]).forEach(item=>{
+ (transactions.data||[]).filter(item=>!archived.has("bank_transaction:"+item.id)).forEach(item=>{
   const tr=document.createElement("tr");tr.append(cell([item.transaction_date,item.description,item.reference].filter(Boolean).join(" · ")),cell(money(item.amount)),cell(item.transaction_type),cell(item.verification_status),cell(item.reconciliation_status));
   const td=document.createElement("td");const note=document.createElement("input");note.placeholder="Review note / reason (min 5 chars)";note.setAttribute("aria-label","Transaction review note");
   if(item.verification_status==="pending"||item.verification_status==="flagged"){
@@ -498,6 +539,7 @@ async function loadBankRecords(){
    const ignore=document.createElement("button");ignore.textContent="Ignore transaction";ignore.className="secondary";ignore.addEventListener("click",()=>manageBankAction(item.id,"transaction_ignored",note.value,ignore));td.append(note,ignore);
   }else if(item.reconciliation_status==="matched"){td.textContent="Matched to payment "+(item.matched_payment_id||"");const reason=document.createElement("input");reason.placeholder="Reason to reverse match";const reverse=document.createElement("button");reverse.textContent="Reverse match";reverse.className="secondary";reverse.addEventListener("click",()=>manageBankAction(item.id,"match_reversed",reason.value,reverse));td.append(reason,reverse);}
   else td.textContent="No further action";
+  const ab=archiveButton("bank_transaction",item.id,"bank transaction");if(ab)td.append(ab);
   tr.append(td);br.append(tr);
  });
  if(!br.children.length){const tr=document.createElement("tr");tr.append(cell("No bank transactions imported."));br.append(tr);}
@@ -521,9 +563,10 @@ async function suggestBankMatches(id,container,button){button.disabled=true;try{
 async function manageBankAction(id,action,reason,button){if(reason.trim().length<5){setStatus("Enter a reason of at least 5 characters.");return;}button.disabled=true;try{const {data,error}=await db.rpc("manage_bank_reconciliation",{p_transaction_id:id,p_action:action,p_reason:reason.trim()});if(error)throw error;setStatus("Reconciliation action recorded.");await loadBankRecords();}catch(e){setStatus("Reconciliation action failed: "+e.message);button.disabled=false;}}
 
 async function loadSupplierInvoices(){
+ const archived=await activeArchiveKeys();
  const {data,error}=await db.from("supplier_invoices").select("id,reference,payee_name,payee_email,supplier_invoice_number,invoice_date,amount,currency,description,invoice_file_path,status,review_notes,reviewed_by,reviewed_at,payment_amount,payment_date,payment_method,payment_reference,payment_proof_path,payment_recorded_by,payment_recorded_at,acknowledgement_status,acknowledged_amount,acknowledgement_note,acknowledged_at,created_at,updated_at").order("created_at",{ascending:false}).limit(100);if(error)throw error;
  const body=$("supplier-invoice-rows");body.replaceChildren();
- for(const inv of (data||[])){
+ for(const inv of (data||[]).filter(x=>!archived.has("supplier_invoice:"+x.id))){
   const tr=document.createElement("tr"),action=document.createElement("td");
   tr.append(cell(inv.reference+" / "+inv.supplier_invoice_number),cell(inv.payee_name+"\n"+inv.payee_email),cell(money(inv.amount,inv.currency)),cell(inv.status.replaceAll("_"," ")),cell(new Date(inv.created_at).toLocaleString()));
   const open=document.createElement("button");open.type="button";open.className="secondary";open.textContent="View invoice";open.addEventListener("click",async()=>{open.disabled=true;try{const {data:d,error:e}=await db.storage.from("rag-supplier-invoices").createSignedUrl(inv.invoice_file_path,300);if(e)throw e;window.open(d.signedUrl,"_blank","noopener");}catch(e){setStatus("Could not open invoice: "+e.message);}finally{open.disabled=false;}});action.append(open);
@@ -539,20 +582,22 @@ async function loadSupplierInvoices(){
   if(inv.status==="awaiting_payee_acknowledgement"){const p=document.createElement("p");p.textContent="Awaiting payee confirmation: "+money(inv.payment_amount,inv.currency)+" / "+inv.payment_reference;action.append(p);}
   if(inv.status==="payment_disputed"){const p=document.createElement("p");p.textContent="Payee reported "+inv.acknowledgement_status+"; received "+money(inv.acknowledged_amount||0,inv.currency)+". "+(inv.acknowledgement_note||"");action.append(p);}
   if(inv.status==="paid_acknowledged"){const p=document.createElement("p");p.textContent="Receipt acknowledged "+(inv.acknowledged_at?new Date(inv.acknowledged_at).toLocaleString():"");action.append(p);}
+  const ab=archiveButton("supplier_invoice",inv.id,"supplier invoice "+inv.reference);if(ab)action.append(ab);
   tr.append(action);body.append(tr);
  }
  if(!body.children.length){const tr=document.createElement("tr"),td=cell("No supplier invoices have been submitted.");td.colSpan=6;tr.append(td);body.append(tr);}
 }
 async function loadRecords(){
  setStatus("Loading vouchers and retirement reports…");
+ const archived=await activeArchiveKeys();
  const [v,r]=await Promise.all([
   db.from("vouchers").select("id,voucher_number,submitted_by_name,purpose,description,amount,currency,status,created_at").order("created_at",{ascending:false}).limit(100),
-  db.from("retirement_reports").select("voucher_id,amount_spent,amount_returned,expenditure_explanation,status,submitted_at").order("submitted_at",{ascending:false}).limit(100)
+  db.from("retirement_reports").select("id,voucher_id,amount_spent,amount_returned,expenditure_explanation,status,submitted_at").order("submitted_at",{ascending:false}).limit(100)
  ]);
  if(v.error)throw v.error;if(r.error)throw r.error;
  const rows=$("voucher-rows");rows.replaceChildren();approvedVouchers=[];
  const reviewStatus=activeRole==="coordinator"?"pending_coordinator":"pending_assistant_coordinator";
- for(const item of (v.data||[])){
+ for(const item of (v.data||[]).filter(x=>!archived.has("voucher:"+x.id))){
   const tr=document.createElement("tr");
   tr.append(cell(item.voucher_number||item.id),cell(item.submitted_by_name),cell([item.purpose,item.description].filter(Boolean).join(" — ")),cell(money(item.amount,item.currency||"KES")),cell(item.status));
   const action=document.createElement("td");
@@ -569,13 +614,14 @@ async function loadRecords(){
    }catch(e){setStatus("Review not recorded: "+e.message);btn.disabled=false;}});
    action.append(select,comments,btn);
   }else{action.textContent=item.status==="approved"?"Available for payment":item.status==="pending_coordinator"||item.status==="pending_assistant_coordinator"?"Awaiting "+(item.status==="pending_coordinator"?"Coordinator":"Assistant Coordinator"):"No action available";}
+  const ab=archiveButton("voucher",item.id,"voucher "+(item.voucher_number||item.id));if(ab)action.append(ab);
   tr.append(action);rows.append(tr);
  }
  if(!rows.children.length){const tr=document.createElement("tr");tr.append(cell("No voucher requests found."));rows.append(tr);}
  const select=$("payment-voucher");select.replaceChildren();const placeholder=document.createElement("option");placeholder.value="";placeholder.textContent="Select an approved voucher";select.append(placeholder);
  approvedVouchers.forEach(item=>{const o=document.createElement("option");o.value=item.id;o.textContent=(item.voucher_number||item.id)+" — "+money(item.amount,item.currency||"KES");select.append(o);});
  const rr=$("retirement-rows");rr.replaceChildren();
- (r.data||[]).forEach(item=>{
+ (r.data||[]).filter(x=>!archived.has("retirement_report:"+x.id)).forEach(item=>{
   const tr=document.createElement("tr");
   tr.append(cell(item.voucher_id),cell(money(item.amount_spent)),cell(money(item.amount_returned)),cell(item.expenditure_explanation),cell(item.status),cell(item.submitted_at?new Date(item.submitted_at).toLocaleString():"—"));
   const action=document.createElement("td");
@@ -587,10 +633,11 @@ async function loadRecords(){
    returnBtn.addEventListener("click",()=>reviewRetirement(item.voucher_id,"returned",comments.value,returnBtn));
    action.append(comments,verify,returnBtn);
   }else{action.textContent=item.status==="verified"?"Verified":"No action available";}
+  const ab=archiveButton("retirement_report",item.id,"retirement report for voucher "+item.voucher_id);if(ab)action.append(ab);
   tr.append(action);rr.append(tr);
  });
  if(!rr.children.length){const tr=document.createElement("tr");tr.append(cell("No retirement reports found."));rr.append(tr);}
- await loadBankRecords();await loadSupplierInvoices();setStatus("Records loaded. "+(v.data||[]).length+" vouchers, "+(r.data||[]).length+" retirement reports, supplier invoices and bank reconciliation records.");
+ await loadBankRecords();await loadSupplierInvoices();await loadArchivedRecords();setStatus("Records loaded. Active vouchers and retirement reports, supplier invoices and bank reconciliation records are up to date.");
 }
 $("login-form").addEventListener("submit",async e=>{e.preventDefault();$("login-button").disabled=true;setStatus("Signing in…");try{
  const {data,error}=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error)throw error;await verifyStaff(data.user);
