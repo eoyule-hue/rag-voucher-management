@@ -45,7 +45,12 @@ th{color:#536474;background:#f7f9f8}.actions{min-width:180px}.pill{display:inlin
 <div><label for="payment-method">Payment method</label><select id="payment-method" required><option value="">Choose method</option><option>Bank transfer</option><option>Mobile money</option><option>Cash</option><option>Cheque</option><option>Other</option></select></div>
 <div class="wide"><label for="payment-reference">Payment reference</label><input id="payment-reference" maxlength="160" placeholder="Transaction or cheque reference" required></div><div class="wide"><label for="payment-proof">Proof of payment (PDF, JPG or PNG; max 10 MB)</label><input id="payment-proof" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required></div></div>
 <button id="payment-button" type="submit">Record payment</button></form></section>
-<section class="panel"><h2>Retirement reports</h2><p class="muted">Review submitted retirement reports. Verification is restricted by the server to the Coordinator and Assistant Coordinator. The server checks that expenditure plus returned funds equals the confirmed payment.</p>
+<section class="panel"><h2>Bank statements and reconciliation</h2>
+<p class="muted">Upload CSV or Excel statements for transaction extraction. PDF and image files can be stored, but automated OCR is not currently enabled. Every imported transaction must be checked by an authorised staff member before matching. Suggested matches are never automatic.</p>
+<form id="bank-upload-form"><div class="grid"><div><label for="bank-account">Bank account label (optional)</label><input id="bank-account" maxlength="120" placeholder="e.g. RAG Operations"></div><div><label for="bank-file">Statement file (CSV, XLS, XLSX; max 20 MB)</label><input id="bank-file" type="file" accept=".csv,.xls,.xlsx,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required></div></div><button id="bank-upload-button" type="submit">Upload statement</button></form>
+<div id="bank-preview" class="hidden"><h3>Review statement columns</h3><p id="bank-preview-summary" class="muted"></p><div id="bank-column-mapping" class="grid"></div><div class="table-wrap"><table><thead id="bank-preview-head"></thead><tbody id="bank-preview-rows"></tbody></table></div><button id="bank-import-button">Import transactions for review</button><button id="bank-cancel-preview" class="secondary">Cancel preview</button></div>
+<h3>Uploaded statements</h3><div class="table-wrap"><table><thead><tr><th>Statement</th><th>Format</th><th>Status</th><th>Rows</th><th>Uploaded</th><th>Action</th></tr></thead><tbody id="bank-import-rows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div>
+<h3>Bank transactions</h3><p class="muted">Verify each transaction first. Only verified debits can be matched to recorded voucher payments. Use a reason when ignoring a transaction or reversing a match.</p><div class="table-wrap"><table><thead><tr><th>Date / details</th><th>Amount</th><th>Type</th><th>Verification</th><th>Reconciliation</th><th>Review and actions</th></tr></thead><tbody id="bank-transaction-rows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></section>\n<section class="panel"><h2>Retirement reports</h2><p class="muted">Review submitted retirement reports. Verification is restricted by the server to the Coordinator and Assistant Coordinator. The server checks that expenditure plus returned funds equals the confirmed payment.</p>
 <div class="table-wrap"><table><thead><tr><th>Voucher ID</th><th>Amount spent</th><th>Amount returned</th><th>Explanation</th><th>Status</th><th>Submitted</th><th>Verification</th></tr></thead><tbody id="retirement-rows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></section>
 </section></main>
 <script>
@@ -83,6 +88,54 @@ async function reviewRetirement(voucherId,decision,comments,button){
   await loadRecords();
  }catch(error){setStatus("Retirement review not completed: "+error.message);button.disabled=false;}
 }
+let activeBankImport=null;
+async function edgeCall(name,body,formData){
+ const {data:{session}}=await db.auth.getSession();if(!session?.access_token)throw new Error("Your staff session has expired. Sign in again.");
+ const response=await fetch(SUPABASE_URL+"/functions/v1/"+name,{method:"POST",headers:formData?{"apikey":SUPABASE_ANON_KEY,"Authorization":"Bearer "+session.access_token}:{"Content-Type":"application/json","apikey":SUPABASE_ANON_KEY,"Authorization":"Bearer "+session.access_token},body:formData||JSON.stringify(body||{})});
+ const result=await response.json();if(!response.ok||result.success===false)throw new Error(result.error||result.message||"Request failed.");return result;
+}
+async function loadBankRecords(){
+ const [imports,transactions]=await Promise.all([
+  db.from("bank_statement_imports").select("id,file_name,source_format,extraction_status,row_count,imported_at").order("imported_at",{ascending:false}).limit(50),
+  db.from("bank_transactions").select("id,import_id,transaction_date,description,reference,amount,transaction_type,verification_status,reconciliation_status,review_note,matched_payment_id").order("transaction_date",{ascending:false}).limit(200)
+ ]);
+ if(imports.error)throw imports.error;if(transactions.error)throw transactions.error;
+ const ir=$("bank-import-rows");ir.replaceChildren();
+ (imports.data||[]).forEach(item=>{const tr=document.createElement("tr");tr.append(cell(item.file_name),cell(item.source_format),cell(item.extraction_status),cell(item.row_count),cell(item.imported_at?new Date(item.imported_at).toLocaleString():"—"));const td=document.createElement("td");if(["csv","excel"].includes(item.source_format)&&item.extraction_status!=="verified"){const b=document.createElement("button");b.textContent="Preview / map";b.addEventListener("click",()=>previewBankStatement(item.id));td.append(b);}else td.textContent="No extraction action";tr.append(td);ir.append(tr);});
+ if(!ir.children.length){const tr=document.createElement("tr");tr.append(cell("No statements uploaded."));ir.append(tr);}
+ const br=$("bank-transaction-rows");br.replaceChildren();
+ (transactions.data||[]).forEach(item=>{
+  const tr=document.createElement("tr");tr.append(cell([item.transaction_date,item.description,item.reference].filter(Boolean).join(" · ")),cell(money(item.amount)),cell(item.transaction_type),cell(item.verification_status),cell(item.reconciliation_status));
+  const td=document.createElement("td");const note=document.createElement("input");note.placeholder="Review note / reason (min 5 chars)";note.setAttribute("aria-label","Transaction review note");
+  if(item.verification_status==="pending"||item.verification_status==="flagged"){
+   const verify=document.createElement("button");verify.textContent="Verify";verify.addEventListener("click",()=>verifyBankTransaction(item.id,"verified",note.value,verify));
+   const flag=document.createElement("button");flag.textContent="Flag";flag.className="secondary";flag.addEventListener("click",()=>verifyBankTransaction(item.id,"flagged",note.value,flag));td.append(note,verify,flag);
+  }else if(item.reconciliation_status==="unmatched"){
+   if(item.transaction_type==="debit"&&item.verification_status==="verified"){const suggest=document.createElement("button");suggest.textContent="Find payment matches";suggest.addEventListener("click",()=>suggestBankMatches(item.id,td,suggest));td.append(suggest);}
+   const ignore=document.createElement("button");ignore.textContent="Ignore transaction";ignore.className="secondary";ignore.addEventListener("click",()=>manageBankAction(item.id,"transaction_ignored",note.value,ignore));td.append(note,ignore);
+  }else if(item.reconciliation_status==="matched"){td.textContent="Matched to payment "+(item.matched_payment_id||"");const reason=document.createElement("input");reason.placeholder="Reason to reverse match";const reverse=document.createElement("button");reverse.textContent="Reverse match";reverse.className="secondary";reverse.addEventListener("click",()=>manageBankAction(item.id,"match_reversed",reason.value,reverse));td.append(reason,reverse);}
+  else td.textContent="No further action";
+  tr.append(td);br.append(tr);
+ });
+ if(!br.children.length){const tr=document.createElement("tr");tr.append(cell("No bank transactions imported."));br.append(tr);}
+}
+async function previewBankStatement(importId){
+ try{setStatus("Reading statement and preparing column preview…");const r=await edgeCall("preview-bank-statement",{import_id:importId});activeBankImport=importId;
+ $("bank-preview-summary").textContent=r.file_name+" · "+r.total_transaction_rows+" transaction rows · "+r.format;
+ const map=$("bank-column-mapping");map.replaceChildren();
+ const mapping=r.suggested_columns||{};const keys=["date","debit","credit","description","reference"];
+ keys.forEach(key=>{const wrap=document.createElement("div");const label=document.createElement("label");label.textContent=key+" column";const sel=document.createElement("select");sel.id="bank-col-"+key;const none=document.createElement("option");none.value="";none.textContent="Select column";sel.append(none);r.headers.forEach((h,i)=>{const o=document.createElement("option");o.value=String(i);o.textContent=(i+1)+". "+h;sel.append(o);});if(mapping[key]!==null&&mapping[key]!==undefined)sel.value=String(mapping[key]);if(["date","debit","credit"].includes(key))sel.required=true;wrap.append(label,sel);map.append(wrap);});
+ const head=$("bank-preview-head");head.replaceChildren();const hr=document.createElement("tr");r.headers.forEach(h=>hr.append(cell(h)));head.append(hr);
+ const rows=$("bank-preview-rows");rows.replaceChildren();(r.preview_rows||[]).forEach(row=>{const tr=document.createElement("tr");row.forEach(v=>tr.append(cell(v)));rows.append(tr);});
+ $("bank-preview").classList.remove("hidden");$("bank-preview").scrollIntoView({behavior:"smooth",block:"start"});setStatus("Preview ready. Confirm the date, debit and credit columns before importing.");
+ }catch(e){setStatus("Statement preview failed: "+e.message);}
+}
+$("bank-upload-form").addEventListener("submit",async e=>{e.preventDefault();const b=$("bank-upload-button");b.disabled=true;try{const file=$("bank-file").files[0];if(!file)throw new Error("Choose a CSV or Excel statement.");const fd=new FormData();fd.append("file",file);fd.append("account_label",$("bank-account").value.trim());const r=await edgeCall("upload-bank-statement",null,fd);$("bank-upload-form").reset();await loadBankRecords();setStatus(r.message+" Now preview the statement and map its columns.");}catch(err){setStatus("Statement upload failed: "+err.message);}finally{b.disabled=false;}});
+$("bank-import-button").addEventListener("click",async()=>{const b=$("bank-import-button");b.disabled=true;try{if(!activeBankImport)throw new Error("Preview a statement first.");const columns={};for(const key of ["date","debit","credit","description","reference"]){const v=$("bank-col-"+key).value;if(v===""){if(["date","debit","credit"].includes(key))throw new Error("Select the "+key+" column.");}else columns[key]=Number(v);}const r=await edgeCall("impot-bank-transactions",{import_id:activeBankImport,columns});$("bank-preview").classList.add("hidden");activeBankImport=null;await loadBankRecords();setStatus(r.message+" Imported: "+r.imported_count+". These records still require verification.");}catch(err){setStatus("Transactions not imported: "+err.message);}finally{b.disabled=false;}});
+$("bank-cancel-preview").addEventListener("click",()=>{$("bank-preview").classList.add("hidden");activeBankImport=null;});
+async function verifyBankTransaction(id,decision,note,button){if(note.trim().length<5){setStatus("Enter a review note of at least 5 characters.");return;}button.disabled=true;try{const r=await edgeCall("verify-bank-transaction",{transaction_id:id,decision,note:note.trim()});setStatus(r.message);await loadBankRecords();}catch(e){setStatus("Transaction review failed: "+e.message);button.disabled=false;}}
+async function suggestBankMatches(id,container,button){button.disabled=true;try{const r=await edgeCall("suggest-bank-payment-matches",{transaction_id:id});const box=document.createElement("div");box.className="panel";box.append(document.createTextNode(r.message+" Candidates: "+r.candidate_count));(r.candidates||[]).forEach(candidate=>{const line=document.createElement("div");line.style.marginTop="8px";const label=document.createElement("span");label.textContent="Voucher "+candidate.voucher_id+" · "+money(candidate.amount_paid)+" · "+candidate.payment_date+" · "+(candidate.payment_reference||"No reference")+" · score "+candidate.suggested_match_score;const reason=document.createElement("input");reason.placeholder="Explain why this is a match (min 5 characters)";const confirm=document.createElement("button");confirm.textContent="Confirm match";confirm.addEventListener("click",async()=>{if(reason.value.trim().length<5){setStatus("Enter a match explanation of at least 5 characters.");return;}confirm.disabled=true;try{const result=await edgeCall("confirm-bank-payment-match",{transaction_id:id,payment_id:candidate.payment_id,match_reason:reason.value.trim()});setStatus(result.message);await loadBankRecords();}catch(e){setStatus("Match not confirmed: "+e.message);confirm.disabled=false;}});line.append(label,reason,confirm);box.append(line);});container.append(box);if(!r.candidates?.length)setStatus(r.message);}catch(e){setStatus("Could not find payment matches: "+e.message);button.disabled=false;}}
+async function manageBankAction(id,action,reason,button){if(reason.trim().length<5){setStatus("Enter a reason of at least 5 characters.");return;}button.disabled=true;try{const {data,error}=await db.rpc("manage_bank_reconciliation",{p_transaction_id:id,p_action:action,p_reason:reason.trim()});if(error)throw error;setStatus("Reconciliation action recorded.");await loadBankRecords();}catch(e){setStatus("Reconciliation action failed: "+e.message);button.disabled=false;}}
 async function loadRecords(){
  setStatus("Loading vouchers and retirement reports…");
  const [v,r]=await Promise.all([
@@ -130,7 +183,7 @@ async function loadRecords(){
   tr.append(action);rr.append(tr);
  });
  if(!rr.children.length){const tr=document.createElement("tr");tr.append(cell("No retirement reports found."));rr.append(tr);}
- setStatus("Records loaded. "+(v.data||[]).length+" vouchers and "+(r.data||[]).length+" retirement reports.");
+ await loadBankRecords();setStatus("Records loaded. "+(v.data||[]).length+" vouchers, "+(r.data||[]).length+" retirement reports and bank reconciliation records.");
 }
 $("login-form").addEventListener("submit",async e=>{e.preventDefault();$("login-button").disabled=true;setStatus("Signing in…");try{
  const {data,error}=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error)throw error;await verifyStaff(data.user);
