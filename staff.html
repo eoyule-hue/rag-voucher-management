@@ -192,7 +192,7 @@ th{color:#536474;background:#f7f9f8}.actions{min-width:180px}.pill{display:inlin
 <label for="budget-csv-file">Choose CSV budget file</label><input id="budget-csv-file" type="file" accept=".csv,text/csv">
 <button type="button" id="budget-import-button">Import budget lines</button>
 </details>
-<h3>Budget summary by project</h3><div class="table-wrap"><table><thead><tr><th>Project</th><th>Currency</th><th>Approved allocation</th><th>Payments recorded</th><th>Balance</th></tr></thead><tbody id="budget-summary-rows"><tr><td colspan="5">Loading…</td></tr></tbody></table></div>
+<h3>Budget summary by project</h3><div class="table-wrap"><table><thead><tr><th>Project</th><th>Currency</th><th>Budget period</th><th>Approved allocation</th><th>Payments recorded</th><th>Balance</th></tr></thead><tbody id="budget-summary-rows"><tr><td colspan="5">Loading…</td></tr></tbody></table></div>
 <h3>Budget lines</h3><div class="table-wrap"><table><thead><tr><th>Project</th><th>Category / line</th><th>Allocated</th><th>Period</th><th>Notes</th><th>Recorded</th></tr></thead><tbody id="budget-line-rows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div>
 <p class="muted">To compare expenditure, the project name on a voucher must match the project name in the budget. This summary compares approved allocations with payments recorded in RAG's voucher payment register; it does not replace bank reconciliation or retirement verification.</p>
 </section>
@@ -639,19 +639,23 @@ function parseBudgetCsv(text){
 async function loadBudgetRecords(){
  const [b,p,v]=await Promise.all([
   db.from("budget_allocations").select("id,project_name,budget_category,allocated_amount,currency,period_start,period_end,notes,created_at").order("created_at",{ascending:false}).limit(1000),
-  db.from("payments").select("voucher_id,amount_paid"),
+  db.from("payments").select("voucher_id,amount_paid,payment_date"),
   db.from("vouchers").select("id,department,currency")
  ]);
  if(b.error)throw b.error;if(p.error)throw p.error;if(v.error)throw v.error;
  const projectByVoucher=new Map((v.data||[]).map(x=>[x.id,{project:x.department||"Unassigned",currency:x.currency||"KES"}]));
  const paidByProject=new Map();
- (p.data||[]).forEach(x=>{const project=projectByVoucher.get(x.voucher_id);if(!project)return;const key=project.project+"|"+project.currency;paidByProject.set(key,(paidByProject.get(key)||0)+Number(x.amount_paid||0));});
- const allocatedByProject=new Map();
- (b.data||[]).forEach(x=>{const key=x.project_name+"|"+x.currency;allocatedByProject.set(key,(allocatedByProject.get(key)||0)+Number(x.allocated_amount||0));});
+ (p.data||[]).forEach(x=>{const project=projectByVoucher.get(x.voucher_id);if(!project)return;const key=project.project+"|"+project.currency;if(!paidByProject.has(key))paidByProject.set(key,[]);paidByProject.get(key).push({amount:Number(x.amount_paid||0),date:x.payment_date});});
+ const groups=new Map();
+ (b.data||[]).forEach(x=>{const key=[x.project_name,x.currency,x.period_start||"",x.period_end||""].join("|");if(!groups.has(key))groups.set(key,{project:x.project_name,currency:x.currency,start:x.period_start,end:x.period_end,allocated:0});groups.get(key).allocated+=Number(x.allocated_amount||0);});
  const summary=$("budget-summary-rows");summary.replaceChildren();
- const keys=[...new Set([...allocatedByProject.keys(),...paidByProject.keys()])].sort();
- keys.forEach(key=>{const [project,currency]=key.split("|");const allocated=allocatedByProject.get(key)||0,paid=paidByProject.get(key)||0;const tr=document.createElement("tr");tr.append(cell(project),cell(currency),cell(money(allocated,currency)),cell(money(paid,currency)),cell(money(allocated-paid,currency)));summary.append(tr);});
- if(!summary.children.length){const tr=document.createElement("tr"),td=cell("No budget allocations have been entered yet.");td.colSpan=5;tr.append(td);summary.append(tr);}
+ [...groups.values()].sort((x,y)=>x.project.localeCompare(y.project)||x.currency.localeCompare(y.currency)).forEach(g=>{
+  const key=g.project+"|"+g.currency;const payments=paidByProject.get(key)||[];
+  const paid=payments.filter(x=>(!g.start||!x.date||x.date>=g.start)&&(!g.end||!x.date||x.date<=g.end)).reduce((sum,x)=>sum+x.amount,0);
+  const period=[g.start,g.end].filter(Boolean).join(" to ")||"All dates";
+  const tr=document.createElement("tr");tr.append(cell(g.project),cell(g.currency),cell(period),cell(money(g.allocated,g.currency)),cell(money(paid,g.currency)),cell(money(g.allocated-paid,g.currency)));summary.append(tr);
+ });
+ if(!summary.children.length){const tr=document.createElement("tr"),td=cell("No budget allocations have been entered yet.");td.colSpan=6;tr.append(td);summary.append(tr);}
  const lines=$("budget-line-rows");lines.replaceChildren();
  (b.data||[]).forEach(x=>{const tr=document.createElement("tr");const period=[x.period_start,x.period_end].filter(Boolean).join(" to ")||"Not specified";tr.append(cell(x.project_name),cell(x.budget_category),cell(money(x.allocated_amount,x.currency)),cell(period),cell(x.notes||"—"),cell(x.created_at?new Date(x.created_at).toLocaleDateString():"—"));lines.append(tr);});
  if(!lines.children.length){const tr=document.createElement("tr"),td=cell("No budget lines found.");td.colSpan=6;tr.append(td);lines.append(tr);}
