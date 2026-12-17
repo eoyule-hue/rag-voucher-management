@@ -45,8 +45,8 @@ th{color:#536474;background:#f7f9f8}.actions{min-width:180px}.pill{display:inlin
 <div><label for="payment-method">Payment method</label><select id="payment-method" required><option value="">Choose method</option><option>Bank transfer</option><option>Mobile money</option><option>Cash</option><option>Cheque</option><option>Other</option></select></div>
 <div class="wide"><label for="payment-reference">Payment reference</label><input id="payment-reference" maxlength="160" placeholder="Transaction or cheque reference" required></div></div>
 <button id="payment-button" type="submit">Record payment</button></form></section>
-<section class="panel"><h2>Retirement reports</h2><p class="muted">Reports are shown for staff review. Verification actions will be enabled only after the retirement function contract and role checks have been fully verified.</p>
-<div class="table-wrap"><table><thead><tr><th>Voucher ID</th><th>Amount spent</th><th>Amount returned</th><th>Explanation</th><th>Status</th><th>Submitted</th></tr></thead><tbody id="retirement-rows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></section>
+<section class="panel"><h2>Retirement reports</h2><p class="muted">Review submitted retirement reports. Verification is restricted by the server to the Coordinator and Assistant Coordinator. The server checks that expenditure plus returned funds equals the confirmed payment.</p>
+<div class="table-wrap"><table><thead><tr><th>Voucher ID</th><th>Amount spent</th><th>Amount returned</th><th>Explanation</th><th>Status</th><th>Submitted</th><th>Verification</th></tr></thead><tbody id="retirement-rows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></section>
 </section></main>
 <script>
 const SUPABASE_URL="https://fnaodttsairhslxxulpy.supabase.co";
@@ -66,6 +66,22 @@ async function verifyStaff(user){
  $("staff-role").textContent=profile.role==="coordinator"?"Coordinator":"Assistant Coordinator";
  $("login-card").classList.add("hidden");$("workspace").classList.remove("hidden");
  await loadRecords();
+}
+async function reviewRetirement(voucherId,decision,comments,button){
+ button.disabled=true;
+ try{
+  const {data:{session}}=await db.auth.getSession();
+  if(!session?.access_token)throw new Error("Your staff session has expired. Sign in again.");
+  const response=await fetch(SUPABASE_URL+"/functions/v1/verify-retirement",{
+   method:"POST",
+   headers:{"Content-Type":"application/json","apikey":SUPABASE_ANON_KEY,"Authorization":"Bearer "+session.access_token},
+   body:JSON.stringify({voucher_id:voucherId,decision,comments:comments.trim()||null})
+  });
+  const result=await response.json();
+  if(!response.ok||!result.success)throw new Error(result.error||"Retirement review failed.");
+  setStatus(result.message||"Retirement review recorded.");
+  await loadRecords();
+ }catch(error){setStatus("Retirement review not completed: "+error.message);button.disabled=false;}
 }
 async function loadRecords(){
  setStatus("Loading vouchers and retirement reports…");
@@ -99,7 +115,20 @@ async function loadRecords(){
  const select=$("payment-voucher");select.replaceChildren();const placeholder=document.createElement("option");placeholder.value="";placeholder.textContent="Select an approved voucher";select.append(placeholder);
  approvedVouchers.forEach(item=>{const o=document.createElement("option");o.value=item.id;o.textContent=(item.voucher_number||item.id)+" — "+money(item.amount,item.currency||"KES");select.append(o);});
  const rr=$("retirement-rows");rr.replaceChildren();
- (r.data||[]).forEach(item=>{const tr=document.createElement("tr");tr.append(cell(item.voucher_id),cell(money(item.amount_spent)),cell(money(item.amount_returned)),cell(item.expenditure_explanation),cell(item.status),cell(item.submitted_at?new Date(item.submitted_at).toLocaleString():"—"));rr.append(tr);});
+ (r.data||[]).forEach(item=>{
+  const tr=document.createElement("tr");
+  tr.append(cell(item.voucher_id),cell(money(item.amount_spent)),cell(money(item.amount_returned)),cell(item.expenditure_explanation),cell(item.status),cell(item.submitted_at?new Date(item.submitted_at).toLocaleString():"—"));
+  const action=document.createElement("td");
+  if(["submitted","returned"].includes(item.status)){
+   const comments=document.createElement("input");comments.placeholder="Verification comments (optional)";comments.setAttribute("aria-label","Verification comments");
+   const verify=document.createElement("button");verify.textContent="Verify retirement";
+   verify.addEventListener("click",()=>reviewRetirement(item.voucher_id,"verified",comments.value,verify));
+   const returnBtn=document.createElement("button");returnBtn.textContent="Return for correction";returnBtn.className="secondary";
+   returnBtn.addEventListener("click",()=>reviewRetirement(item.voucher_id,"returned",comments.value,returnBtn));
+   action.append(comments,verify,returnBtn);
+  }else{action.textContent=item.status==="verified"?"Verified":"No action available";}
+  tr.append(action);rr.append(tr);
+ });
  if(!rr.children.length){const tr=document.createElement("tr");tr.append(cell("No retirement reports found."));rr.append(tr);}
  setStatus("Records loaded. "+(v.data||[]).length+" vouchers and "+(r.data||[]).length+" retirement reports.");
 }
