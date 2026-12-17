@@ -229,7 +229,7 @@ function activateStaffTab(name){
  document.querySelectorAll(".tab-button").forEach(button=>{const selected=button.dataset.tab===name;button.setAttribute("aria-selected",selected?"true":"false");});
  document.querySelectorAll(".tab-panel").forEach(panel=>panel.classList.toggle("active",panel.id==="tab-"+name));
 }
-document.querySelectorAll(".tab-button").forEach(button=>button.addEventListener("click",()=>activateStaffTab(button.dataset.tab)));\n
+document.querySelectorAll(".tab-button").forEach(button=>button.addEventListener("click",()=>activateStaffTab(button.dataset.tab)));
 async function loadFinancialDocuments(){
  const {data,error}=await db.from("financial_documents").select("id,document_type,related_table,related_record_id,file_name,storage_path,storage_bucket,mime_type,created_at").order("created_at",{ascending:false}).limit(500);
  if(error)throw error;
@@ -257,7 +257,7 @@ async function loadFinancialReceipts(){
  }
  if(!body.children.length){const tr=document.createElement("tr");tr.append(cell("No payments recorded against invoices yet."));body.append(tr);}
 }
-\ndocument.querySelectorAll(".tab-button").forEach(button=>button.addEventListener("click",()=>{if(button.dataset.tab==="documents")loadFinancialDocuments().catch(e=>setStatus(e.message));if(button.dataset.tab==="receipts")loadFinancialReceipts().catch(e=>setStatus(e.message));}));
+document.querySelectorAll(".tab-button").forEach(button=>button.addEventListener("click",()=>{if(button.dataset.tab==="documents")loadFinancialDocuments().catch(e=>setStatus(e.message));if(button.dataset.tab==="receipts")loadFinancialReceipts().catch(e=>setStatus(e.message));}));
 
     function addCards(containerId, data) {
       const container = document.getElementById(containerId);
