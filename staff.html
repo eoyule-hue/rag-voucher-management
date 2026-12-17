@@ -71,7 +71,8 @@ th{color:#536474;background:#f7f9f8}.actions{min-width:180px}.pill{display:inlin
       </form>
       <div id="retrieve-result" class="notice" role="status" aria-live="polite"></div>
 
-      <hr>
+      </details>
+      <details class="service-card" id="invoice-service"><summary>Submit an invoice to RAG</summary>
       <h2>Submit an Invoice to RAG</h2>
       <p>Suppliers, consultants, facilitators and other payees should submit invoices here for verification and payment processing. Keep the reference and secure access code displayed after submission.</p>
       <form id="supplier-invoice-form" class="form-grid">
@@ -87,7 +88,8 @@ th{color:#536474;background:#f7f9f8}.actions{min-width:180px}.pill{display:inlin
         <div class="wide"><button type="submit">Submit invoice for verification</button></div>
       </form>
       <div id="supplier-invoice-submit-result" class="notice" role="status" aria-live="polite"></div>
-      <hr>
+      </details>
+      <details class="service-card" id="tracking-service"><summary>Track a voucher or invoice / acknowledge payment</summary>
       <h2>Track an Invoice / Acknowledge Payment</h2>
       <p>Enter the secure access code received when the invoice was submitted. When RAG records payment, this page will prompt you to confirm whether the funds arrived.</p>
       <form id="supplier-invoice-track-form" class="form-grid">
@@ -96,7 +98,9 @@ th{color:#536474;background:#f7f9f8}.actions{min-width:180px}.pill{display:inlin
       </form>
       <div id="supplier-invoice-track-result" class="notice" role="status" aria-live="polite"></div>
       <div id="supplier-invoice-acknowledgement"></div>
+      </details>
     </div>
+    <details class="service-card" id="public-dashboard"><summary>View financial accountability information</summary>
     <div id="public-dashboard-status">Loading accountability information...</div>
 
     <h2>Voucher Accountability</h2>
@@ -128,6 +132,7 @@ th{color:#536474;background:#f7f9f8}.actions{min-width:180px}.pill{display:inlin
         </tbody>
       </table>
     </div>
+    </details>
 <section id="login-card" class="panel">
 <h2>Staff sign in</h2><p class="muted">Access is restricted to the Coordinator and Assistant Coordinator.</p>
 <form id="login-form">
