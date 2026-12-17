@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAG Staff Sign In</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{font-family:Arial,sans-serif;color:#243247;background:#f4f6f8}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px}
+main{width:min(100%,440px);background:#fff;padding:28px;border-radius:14px;box-shadow:0 5px 24px #173b3518}
+h1{font-size:23px;color:#173b35;margin:0 0 8px}p{line-height:1.5;color:#647384}
+label{display:block;font-size:14px;margin:16px 0 6px;color:#536474}
+input{width:100%;padding:13px;border:1px solid #cbd5df;border-radius:8px;font:inherit}
+button{width:100%;padding:13px;border:0;border-radius:8px;background:#173b35;color:#fff;font-weight:bold;font-size:15px;margin-top:18px}
+button:disabled{opacity:.6}#status{margin-top:16px;padding:12px;border-radius:8px;background:#f4f6f8;white-space:pre-wrap;font-size:14px}
+.hidden{display:none}.role{font-weight:bold;color:#173b35}
+</style>
+</head>
+<body>
+<main>
+<h1>RAG Staff Workspace</h1>
+<p>Sign in using your authorised staff account. Access is limited to the Coordinator and Assistant Coordinator.</p>
+<section id="login">
+<form id="login-form">
+<label for="email">Email address</label>
+<input id="email" type="email" autocomplete="username" required>
+<label for="password">Password</label>
+<input id="password" type="password" autocomplete="current-password" required>
+<button id="login-button" type="submit">Sign in</button>
+</form>
+</section>
+<section id="staff" class="hidden">
+<p>Signed in as <strong id="staff-name"></strong></p>
+<p>Role: <span id="staff-role" class="role"></span></p>
+<p>Your staff identity has been verified. The secure staff workspace is being built in stages; voucher review and payment actions are not enabled on this page yet.</p>
+<button id="signout-button" type="button">Sign out</button>
+</section>
+<div id="status" role="status" aria-live="polite">Ready.</div>
+</main>
+<script>
+const SUPABASE_URL = "https://fnaodttsairhslxxulpy.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_VVghUc5IhW8XnPD8qk3fvA_V5hsyLDl";
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const statusBox = document.getElementById("status");
+const loginSection = document.getElementById("login");
+const staffSection = document.getElementById("staff");
+function status(message){statusBox.textContent=message;}
+async function verifyStaff(user){
+  const {data:profile,error} = await db.from("profiles").select("full_name,role").eq("id",user.id).maybeSingle();
+  if(error) throw error;
+  if(!profile || !["coordinator","assistant_coordinator"].includes(profile.role)){
+    await db.auth.signOut();
+    throw new Error("This account is not authorised for the RAG staff workspace. Please contact the Coordinator.");
+  }
+  document.getElementById("staff-name").textContent=profile.full_name || user.email || "Staff member";
+  document.getElementById("staff-role").textContent=profile.role === "coordinator" ? "Coordinator" : "Assistant Coordinator";
+  loginSection.classList.add("hidden");
+  staffSection.classList.remove("hidden");
+  status("Staff account verified. You are signed in.");
+}
+document.getElementById("login-form").addEventListener("submit",async event=>{
+  event.preventDefault();
+  const button=document.getElementById("login-button");
+  button.disabled=true;status("Signing in and checking staff permissions…");
+  try{
+    const {data,error}=await db.auth.signInWithPassword({
+      email:document.getElementById("email").value.trim(),
+      password:document.getElementById("password").value
+    });
+    if(error) throw error;
+    await verifyStaff(data.user);
+  }catch(error){status(error.message || "Sign-in failed. Please try again.");}
+  finally{button.disabled=false;}
+});
+document.getElementById("signout-button").addEventListener("click",async()=>{
+  const {error}=await db.auth.signOut();
+  loginSection.classList.remove("hidden");staffSection.classList.add("hidden");
+  status(error ? error.message : "You have signed out.");
+});
+(async()=>{
+  const {data:{session}}=await db.auth.getSession();
+  if(session?.user){
+    try{await verifyStaff(session.user);}catch(error){status(error.message || "Please sign in again.");}
+  }
+})();
+</script>
+</body>
+</html>
