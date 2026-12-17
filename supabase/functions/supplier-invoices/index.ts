@@ -52,6 +52,53 @@ Deno.serve(async (req: Request) => {
       const ip = req.headers.get("cf-connecting-ip")?.trim();
       if (!ip) return reply(400, { error: "Unable to validate this submission request." });
       const form = await req.formData();
+      const submissionAction = clean(form.get("action"), 20);
+      if (submissionAction === "resubmit") {
+        const token = clean(form.get("access_token"), 64);
+        if (!/^[a-f0-9]{64}$/.test(token)) return reply(400, { error: "Invalid secure access code." });
+        const tokenHash = await hmac(salt, token);
+        const { data: existing, error: lookupError } = await db.from("supplier_invoices")
+          .select("id,reference,status").eq("access_token_hash", tokenHash).maybeSingle();
+        if (lookupError) throw lookupError;
+        if (!existing || existing.status !== "returned_for_correction") {
+          return reply(409, { error: "This invoice is not awaiting correction." });
+        }
+        const revisedNumber = clean(form.get("supplier_invoice_number"), 100);
+        const revisedDate = clean(form.get("invoice_date"), 10);
+        const revisedDescription = clean(form.get("description"), 2000);
+        const revisedCurrency = clean(form.get("currency") || "KES", 3).toUpperCase();
+        const revisedAmount = Number(clean(form.get("amount"), 30));
+        const revisedFile = form.get("invoice_file");
+        if (!revisedNumber || !revisedDescription || !validDate(revisedDate) ||
+            !Number.isFinite(revisedAmount) || revisedAmount <= 0 ||
+            !/^[A-Z]{3}$/.test(revisedCurrency) || !(revisedFile instanceof File)) {
+          return reply(400, { error: "Complete the corrected invoice details and attach the revised invoice." });
+        }
+        const revisedType = fileType(revisedFile);
+        if (!revisedType || revisedFile.size < 1 || revisedFile.size > 10 * 1024 * 1024 ||
+            !(await signatureOk(revisedFile, revisedType))) {
+          return reply(400, { error: "Revised invoice must be a valid PDF, JPG or PNG no larger than 10 MB." });
+        }
+        const revisedPath = "invoices/" + existing.id + "/revision-" + Date.now() + "." + revisedType;
+        const { error: revisedUploadError } = await db.storage.from("rag-supplier-invoices").upload(revisedPath, revisedFile, {
+          contentType: revisedFile.type, upsert: false, cacheControl: "3600",
+        });
+        if (revisedUploadError) throw revisedUploadError;
+        const now = new Date().toISOString();
+        const { error: revisedUpdateError } = await db.from("supplier_invoices").update({
+          supplier_invoice_number: revisedNumber, invoice_date: revisedDate,
+          description: revisedDescription, amount: revisedAmount, currency: revisedCurrency,
+          invoice_file_path: revisedPath, status: "pending_verification",
+          review_notes: null, reviewed_by: null, reviewed_at: null, updated_at: now,
+        }).eq("id", existing.id).eq("status", "returned_for_correction");
+        if (revisedUpdateError) throw revisedUpdateError;
+        await db.from("supplier_invoice_events").insert({
+          invoice_id: existing.id, event_type: "payee_resubmitted_corrected_invoice",
+          actor_type: "payee", details: { previous_reference: existing.reference, new_invoice_number: revisedNumber },
+        });
+        return reply(200, { success: true, reference: existing.reference, message: "Corrected invoice resubmitted for RAG verification." });
+      }
+
       const name = clean(form.get("payee_name"), 120);
       const email = clean(form.get("payee_email"), 254).toLowerCase();
       const phone = clean(form.get("payee_phone"), 40);
