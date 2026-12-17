@@ -140,7 +140,7 @@ async function suggestBankMatches(id,container,button){button.disabled=true;try{
 async function manageBankAction(id,action,reason,button){if(reason.trim().length<5){setStatus("Enter a reason of at least 5 characters.");return;}button.disabled=true;try{const {data,error}=await db.rpc("manage_bank_reconciliation",{p_transaction_id:id,p_action:action,p_reason:reason.trim()});if(error)throw error;setStatus("Reconciliation action recorded.");await loadBankRecords();}catch(e){setStatus("Reconciliation action failed: "+e.message);button.disabled=false;}}
 
 async function loadSupplierInvoices(){
- const {data,error}=await db.from("supplier_invoices").select("*").order("created_at",{ascending:false}).limit(100);if(error)throw error;
+ const {data,error}=await db.from("supplier_invoices").select("id,reference,payee_name,payee_email,supplier_invoice_number,invoice_date,amount,currency,description,invoice_file_path,status,review_notes,reviewed_by,reviewed_at,payment_amount,payment_date,payment_method,payment_reference,payment_proof_path,payment_recorded_by,payment_recorded_at,acknowledgement_status,acknowledged_amount,acknowledgement_note,acknowledged_at,created_at,updated_at").order("created_at",{ascending:false}).limit(100);if(error)throw error;
  const body=$("supplier-invoice-rows");body.replaceChildren();
  for(const inv of (data||[])){
   const tr=document.createElement("tr"),action=document.createElement("td");
