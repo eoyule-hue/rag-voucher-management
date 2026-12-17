@@ -1,89 +1,117 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RAG Staff Sign In</title>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RAG Staff Workspace</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-:root{font-family:Arial,sans-serif;color:#243247;background:#f4f6f8}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px}
-main{width:min(100%,440px);background:#fff;padding:28px;border-radius:14px;box-shadow:0 5px 24px #173b3518}
-h1{font-size:23px;color:#173b35;margin:0 0 8px}p{line-height:1.5;color:#647384}
-label{display:block;font-size:14px;margin:16px 0 6px;color:#536474}
-input{width:100%;padding:13px;border:1px solid #cbd5df;border-radius:8px;font:inherit}
-button{width:100%;padding:13px;border:0;border-radius:8px;background:#173b35;color:#fff;font-weight:bold;font-size:15px;margin-top:18px}
-button:disabled{opacity:.6}#status{margin-top:16px;padding:12px;border-radius:8px;background:#f4f6f8;white-space:pre-wrap;font-size:14px}
-.hidden{display:none}.role{font-weight:bold;color:#173b35}
-</style>
-</head>
+:root{font-family:Arial,sans-serif;color:#243247;background:#f3f6f5}*{box-sizing:border-box}body{margin:0}
+header{background:#173b35;color:#fff;padding:20px}header h1{margin:0 0 6px;font-size:22px}header p{margin:0;color:#e0e9e6}
+main{max-width:1100px;margin:22px auto;padding:0 14px}.panel{background:#fff;padding:18px;border-radius:11px;margin:14px 0;box-shadow:0 2px 8px #173b3510}
+h2{font-size:19px;color:#173b35;margin:0 0 14px}label{display:block;font-size:14px;margin:12px 0 5px;color:#536474}
+input,select,textarea{width:100%;padding:11px;border:1px solid #cbd5df;border-radius:7px;font:inherit;background:white}
+textarea{min-height:75px;resize:vertical}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+button{border:0;border-radius:7px;padding:11px 15px;background:#173b35;color:white;font-weight:bold;cursor:pointer;margin:8px 6px 0 0}
+button.secondary{background:#e8efec;color:#173b35}button:disabled{opacity:.55;cursor:wait}
+#status{padding:12px;background:#edf2f0;border-radius:8px;white-space:pre-wrap;margin:12px 0}
+.hidden{display:none!important}.muted{color:#687786;font-size:13px}.role{font-weight:bold}
+.table-wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:700px}th,td{text-align:left;padding:10px;border-bottom:1px solid #e7ece9;font-size:13px;vertical-align:top}
+th{color:#536474;background:#f7f9f8}.actions{min-width:180px}.pill{display:inline-block;padding:4px 8px;background:#edf2f0;border-radius:20px;font-size:12px}
+#login-card{max-width:440px;margin:35px auto}
+</style></head>
 <body>
+<header><h1>Representation and Accountability Group</h1><p>Secure staff workspace</p></header>
 <main>
-<h1>RAG Staff Workspace</h1>
-<p>Sign in using your authorised staff account. Access is limited to the Coordinator and Assistant Coordinator.</p>
-<section id="login">
+<section id="login-card" class="panel">
+<h2>Staff sign in</h2><p class="muted">Access is restricted to the Coordinator and Assistant Coordinator.</p>
 <form id="login-form">
-<label for="email">Email address</label>
-<input id="email" type="email" autocomplete="username" required>
-<label for="password">Password</label>
-<input id="password" type="password" autocomplete="current-password" required>
+<label for="email">Email address</label><input id="email" type="email" autocomplete="username" required>
+<label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required>
 <button id="login-button" type="submit">Sign in</button>
-</form>
-</section>
-<section id="staff" class="hidden">
-<p>Signed in as <strong id="staff-name"></strong></p>
-<p>Role: <span id="staff-role" class="role"></span></p>
-<p>Your staff identity has been verified. The secure staff workspace is being built in stages; voucher review and payment actions are not enabled on this page yet.</p>
-<button id="signout-button" type="button">Sign out</button>
-</section>
-<div id="status" role="status" aria-live="polite">Ready.</div>
-</main>
+</form></section>
+<section id="workspace" class="hidden">
+<div class="panel">
+<div class="grid"><div><strong id="staff-name"></strong><div class="muted">Signed-in staff member</div></div><div><span id="staff-role" class="role"></span><div class="muted">Verified role</div></div></div>
+<button id="refresh-button" class="secondary">Refresh records</button><button id="signout-button" class="secondary">Sign out</button>
+</div>
+<div id="status" role="status" aria-live="polite">Signed in.</div>
+<section class="panel"><h2>Voucher requests</h2><p class="muted">The database enforces the two-stage review sequence. Only requests awaiting your role's stage can be actioned.</p>
+<div class="table-wrap"><table><thead><tr><th>Voucher</th><th>Submitted by</th><th>Purpose / description</th><th>Amount</th><th>Status</th><th class="actions">Review</th></tr></thead><tbody id="voucher-rows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></section>
+<section class="panel"><h2>Record a payment</h2><p class="muted">Payment recording is available only for approved vouchers. The database function checks the approved amount.</p>
+<form id="payment-form">
+<div class="grid"><div><label for="payment-voucher">Approved voucher</label><select id="payment-voucher" required><option value="">Select an approved voucher</option></select></div>
+<div><label for="payment-date">Payment date</label><input id="payment-date" type="date" required></div>
+<div><label for="payment-amount">Amount paid (KES)</label><input id="payment-amount" type="number" min="0.01" step="0.01" required></div>
+<div><label for="payment-method">Payment method</label><select id="payment-method" required><option value="">Choose method</option><option>Bank transfer</option><option>Mobile money</option><option>Cash</option><option>Cheque</option><option>Other</option></select></div>
+<div class="wide"><label for="payment-reference">Payment reference</label><input id="payment-reference" maxlength="160" placeholder="Transaction or cheque reference" required></div></div>
+<button id="payment-button" type="submit">Record payment</button></form></section>
+<section class="panel"><h2>Retirement reports</h2><p class="muted">Reports are shown for staff review. Verification actions will be enabled only after the retirement function contract and role checks have been fully verified.</p>
+<div class="table-wrap"><table><thead><tr><th>Voucher ID</th><th>Amount spent</th><th>Amount returned</th><th>Explanation</th><th>Status</th><th>Submitted</th></tr></thead><tbody id="retirement-rows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></section>
+</section></main>
 <script>
-const SUPABASE_URL = "https://fnaodttsairhslxxulpy.supabase.co";
-const SUPABASE_ANON_KEY = "sb_publishable_VVghUc5IhW8XnPD8qk3fvA_V5hsyLDl";
-const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-const statusBox = document.getElementById("status");
-const loginSection = document.getElementById("login");
-const staffSection = document.getElementById("staff");
-function status(message){statusBox.textContent=message;}
+const SUPABASE_URL="https://fnaodttsairhslxxulpy.supabase.co";
+const SUPABASE_ANON_KEY="sb_publishable_VVghUc5IhW8XnPD8qk3fvA_V5hsyLDl";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+const $=id=>document.getElementById(id);
+const statusBox=$("status");
+let activeRole=null;let approvedVouchers=[];
+function setStatus(message){statusBox.textContent=message;}
+function cell(value){const td=document.createElement("td");td.textContent=value==null?"—":String(value);return td;}
+function money(amount,currency="KES"){return new Intl.NumberFormat("en-KE",{style:"currency",currency}).format(Number(amount||0));}
 async function verifyStaff(user){
-  const {data:profile,error} = await db.from("profiles").select("full_name,role").eq("id",user.id).maybeSingle();
-  if(error) throw error;
-  if(!profile || !["coordinator","assistant_coordinator"].includes(profile.role)){
-    await db.auth.signOut();
-    throw new Error("This account is not authorised for the RAG staff workspace. Please contact the Coordinator.");
-  }
-  document.getElementById("staff-name").textContent=profile.full_name || user.email || "Staff member";
-  document.getElementById("staff-role").textContent=profile.role === "coordinator" ? "Coordinator" : "Assistant Coordinator";
-  loginSection.classList.add("hidden");
-  staffSection.classList.remove("hidden");
-  status("Staff account verified. You are signed in.");
+ const {data:profile,error}=await db.from("profiles").select("full_name,role").eq("id",user.id).maybeSingle();
+ if(error)throw error;
+ if(!profile||!["coordinator","assistant_coordinator"].includes(profile.role)){await db.auth.signOut();throw new Error("This account is not authorised for the staff workspace.");}
+ activeRole=profile.role;$("staff-name").textContent=profile.full_name||user.email||"Staff member";
+ $("staff-role").textContent=profile.role==="coordinator"?"Coordinator":"Assistant Coordinator";
+ $("login-card").classList.add("hidden");$("workspace").classList.remove("hidden");
+ await loadRecords();
 }
-document.getElementById("login-form").addEventListener("submit",async event=>{
-  event.preventDefault();
-  const button=document.getElementById("login-button");
-  button.disabled=true;status("Signing in and checking staff permissions…");
-  try{
-    const {data,error}=await db.auth.signInWithPassword({
-      email:document.getElementById("email").value.trim(),
-      password:document.getElementById("password").value
-    });
-    if(error) throw error;
-    await verifyStaff(data.user);
-  }catch(error){status(error.message || "Sign-in failed. Please try again.");}
-  finally{button.disabled=false;}
-});
-document.getElementById("signout-button").addEventListener("click",async()=>{
-  const {error}=await db.auth.signOut();
-  loginSection.classList.remove("hidden");staffSection.classList.add("hidden");
-  status(error ? error.message : "You have signed out.");
-});
-(async()=>{
-  const {data:{session}}=await db.auth.getSession();
-  if(session?.user){
-    try{await verifyStaff(session.user);}catch(error){status(error.message || "Please sign in again.");}
-  }
-})();
-</script>
-</body>
-</html>
+async function loadRecords(){
+ setStatus("Loading vouchers and retirement reports…");
+ const [v,r]=await Promise.all([
+  db.from("vouchers").select("id,voucher_number,submitted_by_name,purpose,description,amount,currency,status,created_at").order("created_at",{ascending:false}).limit(100),
+  db.from("retirement_reports").select("voucher_id,amount_spent,amount_returned,expenditure_explanation,status,submitted_at").order("submitted_at",{ascending:false}).limit(100)
+ ]);
+ if(v.error)throw v.error;if(r.error)throw r.error;
+ const rows=$("voucher-rows");rows.replaceChildren();approvedVouchers=[];
+ const reviewStatus=activeRole==="coordinator"?"pending_coordinator":"pending_assistant_coordinator";
+ for(const item of (v.data||[])){
+  const tr=document.createElement("tr");
+  tr.append(cell(item.voucher_number||item.id),cell(item.submitted_by_name),cell([item.purpose,item.description].filter(Boolean).join(" — ")),cell(money(item.amount,item.currency||"KES")),cell(item.status));
+  const action=document.createElement("td");
+  if(item.status==="approved")approvedVouchers.push(item);
+  if(item.status===reviewStatus){
+   const select=document.createElement("select");select.setAttribute("aria-label","Review decision");
+   ["approved","rejected","returned"].forEach(x=>{const o=document.createElement("option");o.value=x;o.textContent=x[0].toUpperCase()+x.slice(1);select.append(o);});
+   const comments=document.createElement("input");comments.placeholder="Review comments";comments.setAttribute("aria-label","Review comments");
+   const btn=document.createElement("button");btn.textContent="Submit review";
+   btn.addEventListener("click",async()=>{btn.disabled=true;try{
+    if(comments.value.trim().length<5)throw new Error("Please enter review comments of at least 5 characters.");
+    const {data,error}=await db.rpc("review_voucher",{p_voucher_id:item.id,p_decision:select.value,p_comments:comments.value.trim()});
+    if(error)throw error;setStatus("Review recorded for "+(item.voucher_number||item.id)+". "+(data||""));await loadRecords();
+   }catch(e){setStatus("Review not recorded: "+e.message);btn.disabled=false;}});
+   action.append(select,comments,btn);
+  }else{action.textContent=item.status==="approved"?"Available for payment":item.status==="pending_coordinator"||item.status==="pending_assistant_coordinator"?"Awaiting "+(item.status==="pending_coordinator"?"Coordinator":"Assistant Coordinator"):"No action available";}
+  tr.append(action);rows.append(tr);
+ }
+ if(!rows.children.length){const tr=document.createElement("tr");tr.append(cell("No voucher requests found."));rows.append(tr);}
+ const select=$("payment-voucher");select.replaceChildren();const placeholder=document.createElement("option");placeholder.value="";placeholder.textContent="Select an approved voucher";select.append(placeholder);
+ approvedVouchers.forEach(item=>{const o=document.createElement("option");o.value=item.id;o.textContent=(item.voucher_number||item.id)+" — "+money(item.amount,item.currency||"KES");select.append(o);});
+ const rr=$("retirement-rows");rr.replaceChildren();
+ (r.data||[]).forEach(item=>{const tr=document.createElement("tr");tr.append(cell(item.voucher_id),cell(money(item.amount_spent)),cell(money(item.amount_returned)),cell(item.expenditure_explanation),cell(item.status),cell(item.submitted_at?new Date(item.submitted_at).toLocaleString():"—"));rr.append(tr);});
+ if(!rr.children.length){const tr=document.createElement("tr");tr.append(cell("No retirement reports found."));rr.append(tr);}
+ setStatus("Records loaded. "+(v.data||[]).length+" vouchers and "+(r.data||[]).length+" retirement reports.");
+}
+$("login-form").addEventListener("submit",async e=>{e.preventDefault();$("login-button").disabled=true;setStatus("Signing in…");try{
+ const {data,error}=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error)throw error;await verifyStaff(data.user);
+ }catch(err){setStatus("Sign-in failed: "+err.message);}finally{$("login-button").disabled=false;}});
+$("refresh-button").addEventListener("click",async()=>{try{await loadRecords();}catch(e){setStatus("Could not refresh: "+e.message);}});
+$("signout-button").addEventListener("click",async()=>{const {error}=await db.auth.signOut();activeRole=null;$("workspace").classList.add("hidden");$("login-card").classList.remove("hidden");setStatus(error?error.message:"Signed out.");});
+$("payment-form").addEventListener("submit",async e=>{e.preventDefault();const button=$("payment-button");button.disabled=true;try{
+ const voucherId=$("payment-voucher").value;if(!voucherId)throw new Error("Select an approved voucher.");
+ const {data,error}=await db.rpc("record_voucher_payment",{p_voucher_id:voucherId,p_amount_paid:Number($("payment-amount").value),p_payment_date:$("payment-date").value,p_payment_method:$("payment-method").value,p_reference:$("payment-reference").value.trim(),p_proof_document_path:null});
+ if(error)throw error;setStatus("Payment recorded. Payment record: "+data);$("payment-form").reset();await loadRecords();
+ }catch(err){setStatus("Payment was not recorded: "+err.message);}finally{button.disabled=false;}});
+(async()=>{const {data:{session}}=await db.auth.getSession();if(session?.user){try{await verifyStaff(session.user);}catch(e){setStatus(e.message);}}})();
+</script></body></html>
