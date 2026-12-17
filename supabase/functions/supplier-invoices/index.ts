@@ -211,7 +211,7 @@ Deno.serve(async (req: Request) => {
       }
       const { error: submissionEventError } = await db.from("supplier_invoice_events").insert({
         invoice_id: invoiceId, event_type: "invoice_submitted", actor_type: "payee",
-        details: { reference, invoice_number: invoiceNo },
+        details: { reference, invoice_number: reference, generated_pdf: true },
       });
       if (submissionEventError) {
         await db.from("supplier_invoices").delete().eq("id", invoiceId);
@@ -230,14 +230,18 @@ Deno.serve(async (req: Request) => {
     if (!/^[a-f0-9]{64}$/.test(token)) return reply(400, { error: "Enter the secure access code from your submission." });
     const tokenHash = await hmac(salt, token);
     const { data: invoice, error } = await db.from("supplier_invoices").select(
-      "id,reference,supplier_invoice_number,amount,currency,status,review_notes,payment_amount,payment_date,payment_method,payment_reference,acknowledgement_status,acknowledged_amount,acknowledgement_note,acknowledged_at"
+      "id,reference,supplier_invoice_number,invoice_file_path,amount,currency,status,review_notes,payment_amount,payment_date,payment_method,payment_reference,acknowledgement_status,acknowledged_amount,acknowledgement_note,acknowledged_at"
     ).eq("access_token_hash", tokenHash).maybeSingle();
     if (error) throw error;
     if (!invoice) return reply(404, { error: "The access code was not recognised." });
 
     if (body.action === "status") {
+      const { data: invoiceFile, error: invoiceFileError } = await db.storage
+        .from("rag-supplier-invoices").createSignedUrl(invoice.invoice_file_path, 600);
+      if (invoiceFileError) throw invoiceFileError;
       return reply(200, { success: true, invoice: {
         reference: invoice.reference, supplier_invoice_number: invoice.supplier_invoice_number,
+        invoice_download_url: invoiceFile?.signedUrl || null,
         amount: invoice.amount, currency: invoice.currency, status: invoice.status,
         review_notes: invoice.review_notes, payment_amount: invoice.payment_amount,
         payment_date: invoice.payment_date, payment_method: invoice.payment_method,
