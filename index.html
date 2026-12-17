@@ -49,6 +49,15 @@
     td { font-size: 14px; }
     #status { padding: 12px; color: #536474; }
     footer { text-align: center; padding: 25px; color: #687786; font-size: 12px; }
+
+    .form-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px; }
+    .form-grid label { display:flex; flex-direction:column; gap:6px; font-size:14px; color:#536474; }
+    .form-grid input,.form-grid select,.form-grid textarea { box-sizing:border-box; width:100%; padding:11px; border:1px solid #cbd5df; border-radius:7px; font:inherit; color:#243247; background:white; }
+    .form-grid .wide { grid-column:1/-1; }
+    button { border:0; border-radius:7px; padding:12px 18px; background:#173b35; color:white; font-weight:bold; cursor:pointer; }
+    button:disabled { opacity:.6; cursor:wait; }
+    .notice { margin-top:12px; padding:12px; border-radius:7px; background:#f4f6f8; white-space:pre-wrap; overflow-wrap:anywhere; }
+    #member-services hr { border:0; border-top:1px solid #e7ebef; margin:24px 0; }
   </style>
 </head>
 <body>
@@ -58,6 +67,32 @@
   </header>
 
   <main>
+    <div class="section" id="member-services">
+      <h2 style="margin-top:0">Submit a Voucher Request</h2>
+      <p>Complete this form to submit a request for review. Keep the voucher number and access code shown after submission.</p>
+      <form id="voucher-submit-form" class="form-grid">
+        <label>Full name<input name="submitted_by_name" maxlength="120" required autocomplete="name"></label>
+        <label>Email address<input name="submitted_by_email" type="email" maxlength="254" required autocomplete="email"></label>
+        <label>Department / project<input name="department" maxlength="120" required></label>
+        <label>Purpose<input name="purpose" maxlength="240" required></label>
+        <label>Amount requested<input name="amount" type="number" min="0.01" step="0.01" required></label>
+        <label>Currency<select name="currency"><option value="KES">KES</option><option value="USD">USD</option><option value="EUR">EUR</option><option value="GBP">GBP</option><option value="TZS">TZS</option><option value="UGX">UGX</option></select></label>
+        <label>Expected expenditure date<input name="expenditure_date" type="date" required></label>
+        <label class="wide">Description / justification<textarea name="description" rows="4" maxlength="3000" required></textarea></label>
+        <div class="wide"><button type="submit">Submit voucher request</button></div>
+      </form>
+      <div id="submit-result" class="notice" role="status" aria-live="polite"></div>
+      <hr>
+      <h2>Retrieve a Voucher</h2>
+      <p>Enter the voucher number and access code you received when submitting your request.</p>
+      <form id="voucher-retrieve-form" class="form-grid">
+        <label>Voucher number<input name="voucher_number" required maxlength="40"></label>
+        <label>Access code<input name="access_code" required maxlength="128" autocomplete="off"></label>
+        <div class="wide"><button type="submit">Retrieve voucher</button></div>
+      </form>
+      <div id="retrieve-result" class="notice" role="status" aria-live="polite"></div>
+    </div>
+
     <div id="status">Loading accountability information...</div>
 
     <h2>Voucher Accountability</h2>
@@ -194,6 +229,68 @@
         console.error(error);
       }
     }
+
+
+    function showMessage(id, message) {
+      document.getElementById(id).textContent = message;
+    }
+
+    document.getElementById("voucher-submit-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const button = form.querySelector('button[type="submit"]');
+      button.disabled = true;
+      showMessage("submit-result", "Submitting your request...");
+      const values = Object.fromEntries(new FormData(form).entries());
+      values.amount = Number(values.amount);
+      try {
+        const { data, error } = await db.functions.invoke("Submit--voucher-secure", { body: values });
+        if (error) throw error;
+        if (!data || !data.success || !data.voucher_number || !data.access_code) {
+          throw new Error(data?.error || "The submission response was incomplete.");
+        }
+        showMessage("submit-result",
+          "Your voucher request was submitted.\nVoucher number: " + data.voucher_number +
+          "\nAccess code: " + data.access_code +
+          "\nSave both details securely. The access code will not be shown again.");
+        form.reset();
+      } catch (error) {
+        showMessage("submit-result", error.message || "Submission failed. Please try again.");
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    document.getElementById("voucher-retrieve-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const button = form.querySelector('button[type="submit"]');
+      button.disabled = true;
+      showMessage("retrieve-result", "Retrieving your voucher...");
+      const values = Object.fromEntries(new FormData(form).entries());
+      try {
+        const { data, error } = await db.functions.invoke("retrieve-voucher", { body: values });
+        if (error) throw error;
+        if (!data || !data.success || !data.voucher) {
+          throw new Error(data?.error || "Voucher could not be retrieved.");
+        }
+        const v = data.voucher;
+        showMessage("retrieve-result",
+          "Voucher: " + v.voucher_number +
+          "\nName: " + v.submitted_by_name +
+          "\nDepartment / project: " + v.department +
+          "\nPurpose: " + v.purpose +
+          "\nDescription: " + v.description +
+          "\nAmount: " + v.currency + " " + Number(v.amount).toLocaleString() +
+          "\nExpenditure date: " + v.expenditure_date +
+          "\nStatus: " + v.status +
+          "\nSubmitted: " + new Date(v.created_at).toLocaleString());
+      } catch (error) {
+        showMessage("retrieve-result", error.message || "Retrieval failed. Please check your details.");
+      } finally {
+        button.disabled = false;
+      }
+    });
 
     loadDashboard();
   </script>
