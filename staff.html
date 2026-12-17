@@ -47,22 +47,7 @@ th{color:#536474;background:#f7f9f8}.actions{min-width:180px}.pill{display:inlin
 <a href="#login-card">Staff sign in</a>
 </nav></div>
     <div class="panel" id="member-services">
-      <details class="service-card" id="voucher-service"><summary>Submit a voucher request</summary><h2 style="margin-top:0">Submit a Voucher Request</h2>
-      <p>Complete this form to submit a request for review. Your voucher will appear in the staff approval workspace.</p>
-      <form id="voucher-submit-form" class="form-grid">
-        <label>Full name<input name="submitted_by_name" maxlength="120" required autocomplete="name"></label>
-        <label>Email address<input name="submitted_by_email" type="email" maxlength="254" required autocomplete="email"></label>
-        <label>Department / project<input name="department" maxlength="120" required></label>
-        <label>Purpose<input name="purpose" maxlength="240" required></label>
-        <label>Amount requested<input name="amount" type="number" min="0.01" step="0.01" required></label>
-        <label>Currency<select name="currency"><option value="KES">KES</option><option value="USD">USD</option><option value="EUR">EUR</option><option value="GBP">GBP</option><option value="TZS">TZS</option><option value="UGX">UGX</option></select></label>
-        <label>Expected expenditure date<input name="expenditure_date" type="date" required></label>
-        <label class="wide">Description / justification<textarea name="description" rows="4" maxlength="3000" required></textarea></label>
-        <div class="wide"><button type="submit">Submit voucher request</button></div>
-      </form>
-      <div id="submit-result" class="notice" role="status" aria-live="polite"></div>
-
-      </details>
+      
       <details class="service-card" id="invoice-service"><summary>Submit an invoice for payment</summary>
       <h2>Submit an Invoice for Payment</h2>
       <p>Individuals, consultants, facilitators, suppliers, members and organisations seeking payment enter their details here. RAG automatically creates and stores a numbered PDF invoice for verification and payment processing. No invoice upload is required. Keep the reference and secure access code displayed after submission.</p>
@@ -139,13 +124,11 @@ th{color:#536474;background:#f7f9f8}.actions{min-width:180px}.pill{display:inlin
 <div id="status" role="status" aria-live="polite">Signed in.</div>
 <nav class="tab-nav" role="tablist" aria-label="Staff workspace sections">
 <button type="button" class="tab-button" role="tab" data-tab="overview" aria-selected="true">Overview</button>
-<button type="button" class="tab-button" role="tab" data-tab="vouchers" aria-selected="false">Vouchers</button>
-<button type="button" class="tab-button" role="tab" data-tab="payments" aria-selected="false">Payments</button>
-<button type="button" class="tab-button" role="tab" data-tab="issued-invoices" aria-selected="false">RAG invoices</button>
-<button type="button" class="tab-button" role="tab" data-tab="supplier-invoices" aria-selected="false">Supplier invoices</button>
-<button type="button" class="tab-button" role="tab" data-tab="retirements" aria-selected="false">Retirements</button>
-<button type="button" class="tab-button" role="tab" data-tab="bank" aria-selected="false">Bank reconciliation</button>
-<button type="button" class="tab-button" role="tab" data-tab="budgets" aria-selected="false">Budgets</button>
+<button type="button" class="tab-button" role="tab" data-tab="supplier-invoices" aria-selected="false">Invoices & approvals</button>
+<button type="button" class="tab-button" role="tab" data-tab="receipts" aria-selected="false">Receipts</button>
+<button type="button" class="tab-button" role="tab" data-tab="bank" aria-selected="false">Statements</button>
+<button type="button" class="tab-button" role="tab" data-tab="budgets" aria-selected="false">Budget</button>
+<button type="button" class="tab-button" role="tab" data-tab="documents" aria-selected="false">Financial documents</button>
 </nav>
 <section id="tab-overview" class="panel tab-panel active" role="tabpanel"><h2>Overview</h2>
 <div class="service-card" style="padding:14px"><h3 style="margin:4px 0 10px;color:#173b35">Approval and verification guide</h3>
