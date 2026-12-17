@@ -85,17 +85,19 @@ Deno.serve(async (req: Request) => {
         });
         if (revisedUploadError) throw revisedUploadError;
         const now = new Date().toISOString();
-        const { error: revisedUpdateError } = await db.from("supplier_invoices").update({
+        const { data: revisedRow, error: revisedUpdateError } = await db.from("supplier_invoices").update({
           supplier_invoice_number: revisedNumber, invoice_date: revisedDate,
           description: revisedDescription, amount: revisedAmount, currency: revisedCurrency,
           invoice_file_path: revisedPath, status: "pending_verification",
           review_notes: null, reviewed_by: null, reviewed_at: null, updated_at: now,
-        }).eq("id", existing.id).eq("status", "returned_for_correction");
+        }).eq("id", existing.id).eq("status", "returned_for_correction").select("id").maybeSingle();
         if (revisedUpdateError) throw revisedUpdateError;
-        await db.from("supplier_invoice_events").insert({
+        if (!revisedRow) return reply(409, { error: "This invoice has already been updated. Track it again to see its current status." });
+        const { error: revisionEventError } = await db.from("supplier_invoice_events").insert({
           invoice_id: existing.id, event_type: "payee_resubmitted_corrected_invoice",
           actor_type: "payee", details: { previous_reference: existing.reference, new_invoice_number: revisedNumber },
         });
+        if (revisionEventError) throw revisionEventError;
         return reply(200, { success: true, reference: existing.reference, message: "Corrected invoice resubmitted for RAG verification." });
       }
 
@@ -141,10 +143,15 @@ Deno.serve(async (req: Request) => {
         await db.storage.from("rag-supplier-invoices").remove([path]);
         throw insertError;
       }
-      await db.from("supplier_invoice_events").insert({
+      const { error: submissionEventError } = await db.from("supplier_invoice_events").insert({
         invoice_id: invoiceId, event_type: "invoice_submitted", actor_type: "payee",
         details: { reference, invoice_number: invoiceNo },
       });
+      if (submissionEventError) {
+        await db.from("supplier_invoices").delete().eq("id", invoiceId);
+        await db.storage.from("rag-supplier-invoices").remove([path]);
+        throw submissionEventError;
+      }
       return reply(201, {
         success: true, reference, access_token: token,
         message: "Invoice submitted. Save the reference and secure access code; they are needed to track the invoice and acknowledge payment.",
@@ -191,16 +198,18 @@ Deno.serve(async (req: Request) => {
         Math.abs(Number(invoice.payment_amount) - Number(invoice.amount)) < 0.005;
       const nextStatus = exact ? "paid_acknowledged" : "payment_disputed";
       const now = new Date().toISOString();
-      const { error: updateError } = await db.from("supplier_invoices").update({
+      const { data: updatedInvoice, error: updateError } = await db.from("supplier_invoices").update({
         status: nextStatus, acknowledgement_status: choice,
         acknowledged_amount: choice === "not_received" ? 0 : received,
         acknowledgement_note: note || null, acknowledged_at: now, updated_at: now,
-      }).eq("id", invoice.id).eq("status", "awaiting_payee_acknowledgement");
+      }).eq("id", invoice.id).eq("status", "awaiting_payee_acknowledgement").select("id").maybeSingle();
       if (updateError) throw updateError;
-      await db.from("supplier_invoice_events").insert({
+      if (!updatedInvoice) return reply(409, { error: "This payment acknowledgement has already been submitted. Track the invoice for its current status." });
+      const { error: acknowledgementEventError } = await db.from("supplier_invoice_events").insert({
         invoice_id: invoice.id, event_type: exact ? "payee_confirmed_receipt" : "payee_reported_payment_issue",
         actor_type: "payee", details: { choice, received_amount: choice === "not_received" ? 0 : received, note, resulting_status: nextStatus },
       });
+      if (acknowledgementEventError) throw acknowledgementEventError;
       return reply(200, { success: true, status: nextStatus,
         message: exact ? "Receipt confirmed. This invoice is now finalised." : "Your response has been recorded as a payment issue. The invoice remains open for RAG follow-up." });
     }
