@@ -36,6 +36,9 @@ th{color:#536474;background:#f7f9f8}.actions{min-width:180px}.pill{display:inlin
 #public-dashboard{margin-top:14px}
 
 @media(max-width:600px){.tab-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.tab-button{width:100%;padding:12px 8px}}
+
+/* Retired legacy voucher workflow: hidden from the active staff workspace. */
+#tab-vouchers,#tab-payments,#tab-retirements{display:none!important;}
 </style></head>
 <body>
 <header><h1>Representation and Accountability Group</h1><p>Unified financial accountability portal</p></header>
@@ -100,9 +103,6 @@ th{color:#536474;background:#f7f9f8}.actions{min-width:180px}.pill{display:inlin
 <button type="button" class="tab-button" role="tab" data-tab="budgets" aria-selected="false">Budget</button>
 <button type="button" class="tab-button" role="tab" data-tab="documents" aria-selected="false">Financial documents</button>
 <button type="button" class="tab-button" role="tab" data-tab="issued-invoices" aria-selected="false">RAG-issued invoices</button>
-<button type="button" class="tab-button" role="tab" data-tab="vouchers" aria-selected="false">Legacy voucher approvals</button>
-<button type="button" class="tab-button" role="tab" data-tab="payments" aria-selected="false">Legacy voucher payments</button>
-<button type="button" class="tab-button" role="tab" data-tab="retirements" aria-selected="false">Retirement reports</button>
 </nav>
 <section id="tab-overview" class="panel tab-panel active" role="tabpanel"><h2>Overview</h2>
 <div class="service-card" style="padding:14px"><h3 style="margin:4px 0 10px;color:#173b35">Approval and verification guide</h3>
