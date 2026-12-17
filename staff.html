@@ -117,7 +117,7 @@ th{color:#536474;background:#f7f9f8}.actions{min-width:180px}.pill{display:inlin
 <div><label for="payment-method">Payment method</label><select id="payment-method" required><option value="">Choose method</option><option>Bank transfer</option><option>Mobile money</option><option>Cash</option><option>Cheque</option><option>Other</option></select></div>
 <div class="wide"><label for="payment-reference">Payment reference</label><input id="payment-reference" maxlength="160" placeholder="Transaction or cheque reference" required></div><div class="wide"><label for="payment-proof">Proof of payment (PDF, JPG or PNG; max 10 MB)</label><input id="payment-proof" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required></div></div>
 <button id="payment-button" type="submit">Record payment</button></form></section>
-<section id="tab-approvals" class="panel tab-panel" role="tabpanel"><h2>Invoice approvals</h2><p class="muted">Invoices awaiting verification or correction appear here. Open the invoice register to review the document and approve, return or reject it.</p><div class="table-wrap"><table><thead><tr><th>Invoice</th><th>Payee</th><th>Amount</th><th>Current stage</th><th>Action</th></tr></thead><tbody id="invoice-approval-rows"><tr><td colspan="5">Loading…</td></tr></tbody></table></div></section>
+<section id="tab-approvals" class="panel tab-panel" role="tabpanel"><h2>Invoice approvals</h2><p><button type="button" class="secondary" id="export-approvals-pdf">Export approval report (PDF)</button></p><p class="muted">Invoices awaiting verification or correction appear here. Open the invoice register to review the document and approve, return or reject it.</p><div class="table-wrap"><table><thead><tr><th>Invoice</th><th>Payee</th><th>Amount</th><th>Current stage</th><th>Action</th></tr></thead><tbody id="invoice-approval-rows"><tr><td colspan="5">Loading…</td></tr></tbody></table></div></section>
 <section id="tab-receipts" class="panel tab-panel" role="tabpanel"><h2>Receipts and payment evidence</h2><p class="muted">This register shows payments recorded against incoming invoices, the payment proof retained by RAG, and the payee's confirmation of receipt.</p><div class="table-wrap"><table><thead><tr><th>Invoice / payee</th><th>Amount paid</th><th>Payment date</th><th>Reference</th><th>Recipient confirmation</th><th>Evidence</th></tr></thead><tbody id="financial-receipt-rows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></section>
 <section id="tab-documents" class="panel tab-panel" role="tabpanel"><h2>Financial document vault</h2><p class="muted">Permanent copies of invoices, payment proof, receipts, bank statements and other financial documents are retained here. Access is restricted to authorised RAG staff.</p><div class="table-wrap"><table><thead><tr><th>Document</th><th>Type</th><th>Linked record</th><th>Stored</th><th>Action</th></tr></thead><tbody id="financial-document-rows"><tr><td colspan="5">Loading…</td></tr></tbody></table></div></section>
 <section id="tab-bank" class="panel tab-panel" role="tabpanel"><h2>Bank statements and reconciliation</h2>
@@ -200,6 +200,21 @@ function activateStaffTab(name){
  document.querySelectorAll(".tab-panel").forEach(panel=>panel.classList.toggle("active",panel.id==="tab-"+name));
 }
 document.querySelectorAll(".tab-button").forEach(button=>button.addEventListener("click",()=>activateStaffTab(button.dataset.tab)));
+async function exportFinancialReport(reportType,buttonId){
+ const button=$(buttonId);button.disabled=true;const oldText=button.textContent;button.textContent="Generating PDF…";
+ try{
+  const {data,error}=await db.functions.invoke("export-financial-report",{body:{report_type:reportType}});
+  if(error)throw error;if(!data?.success||!data?.storage_path)throw new Error(data?.error||"The PDF was not generated.");
+  const {data:signed,error:signedError}=await db.storage.from("rag-financial-records").createSignedUrl(data.storage_path,600);
+  if(signedError)throw signedError;if(!signed?.signedUrl)throw new Error("The report was stored but its download link could not be created.");
+  const tab=window.open("about:blank","_blank");if(!tab)throw new Error("The PDF is stored, but your browser blocked the new tab. Open Financial Documents and download "+data.file_name+".");
+  tab.location.href=signed.signedUrl;setStatus(data.message+" It is also listed in Financial Documents.");
+  await loadFinancialDocuments();
+ }catch(error){setStatus("Could not export report: "+error.message);}
+ finally{button.disabled=false;button.textContent=oldText;}
+}
+$("export-approvals-pdf").addEventListener("click",()=>exportFinancialReport("approvals","export-approvals-pdf"));
+$("export-budget-pdf").addEventListener("click",()=>exportFinancialReport("budget","export-budget-pdf"));
 async function loadFinancialDocuments(){
  const {data,error}=await db.from("financial_documents").select("id,document_type,related_table,related_record_id,file_name,storage_path,storage_bucket,mime_type,created_at").order("created_at",{ascending:false}).limit(500);
  if(error)throw error;
