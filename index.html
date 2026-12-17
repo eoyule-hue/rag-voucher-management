@@ -91,6 +91,32 @@
         <div class="wide"><button type="submit">Retrieve voucher</button></div>
       </form>
       <div id="retrieve-result" class="notice" role="status" aria-live="polite"></div>
+
+      <hr>
+      <h2>Submit an Invoice to RAG</h2>
+      <p>Suppliers, consultants, facilitators and other payees should submit invoices here for verification and payment processing. Keep the reference and secure access code displayed after submission.</p>
+      <form id="supplier-invoice-form" class="form-grid">
+        <label>Payee / organisation name<input name="payee_name" maxlength="120" required></label>
+        <label>Email address<input name="payee_email" type="email" maxlength="254" required></label>
+        <label>Phone number (optional)<input name="payee_phone" maxlength="40"></label>
+        <label>Supplier invoice number<input name="supplier_invoice_number" maxlength="100" required></label>
+        <label>Invoice date<input name="invoice_date" type="date" required></label>
+        <label>Amount invoiced<input name="amount" type="number" min="0.01" step="0.01" required></label>
+        <label>Currency<select name="currency"><option value="KES">KES</option><option value="USD">USD</option><option value="EUR">EUR</option><option value="GBP">GBP</option><option value="TZS">TZS</option><option value="UGX">UGX</option></select></label>
+        <label class="wide">Description of goods / services<input name="description" maxlength="2000" required></label>
+        <label class="wide">Upload invoice (PDF, JPG or PNG; max 10 MB)<input name="invoice_file" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required></label>
+        <div class="wide"><button type="submit">Submit invoice for verification</button></div>
+      </form>
+      <div id="supplier-invoice-submit-result" class="notice" role="status" aria-live="polite"></div>
+      <hr>
+      <h2>Track an Invoice / Acknowledge Payment</h2>
+      <p>Enter the secure access code received when the invoice was submitted. When RAG records payment, this page will prompt you to confirm whether the funds arrived.</p>
+      <form id="supplier-invoice-track-form" class="form-grid">
+        <label class="wide">Secure access code<input name="access_token" maxlength="64" minlength="64" required autocomplete="off"></label>
+        <div class="wide"><button type="submit">Track invoice</button></div>
+      </form>
+      <div id="supplier-invoice-track-result" class="notice" role="status" aria-live="polite"></div>
+      <div id="supplier-invoice-acknowledgement"></div>
     </div>
 
     <div id="status">Loading accountability information...</div>
@@ -170,6 +196,95 @@
         container.appendChild(card);
       });
     }
+
+
+    const supplierInvoiceForm = document.getElementById("supplier-invoice-form");
+    supplierInvoiceForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const button = supplierInvoiceForm.querySelector('button[type="submit"]');
+      button.disabled = true;
+      const result = document.getElementById("supplier-invoice-submit-result");
+      result.textContent = "Submitting invoice securely...";
+      try {
+        const formData = new FormData(supplierInvoiceForm);
+        const response = await fetch(SUPABASE_URL + "/functions/v1/supplier-invoices", {
+          method: "POST", headers: { "apikey": SUPABASE_ANON_KEY }, body: formData
+        });
+        const data = await response.json();
+        if (!response.ok || !data.success) throw new Error(data.error || "Invoice submission failed.");
+        result.textContent = data.message + "\nReference: " + data.reference + "\nSecure access code: " + data.access_token + "\nKeep these details. The access code is shown only once.";
+        supplierInvoiceForm.reset();
+      } catch (error) {
+        result.textContent = error.message || "Invoice submission failed. Please try again.";
+      } finally { button.disabled = false; }
+    });
+
+    async function trackSupplierInvoice(accessToken) {
+      const result = document.getElementById("supplier-invoice-track-result");
+      const ackArea = document.getElementById("supplier-invoice-acknowledgement");
+      ackArea.replaceChildren();
+      result.textContent = "Retrieving invoice status...";
+      const { data, error } = await db.functions.invoke("supplier-invoices", {
+        body: { action: "status", access_token: accessToken }
+      });
+      if (error) throw error;
+      if (!data || !data.success) throw new Error(data?.error || "Could not retrieve invoice.");
+      const inv = data.invoice;
+      const lines = [
+        "Reference: " + inv.reference,
+        "Your invoice number: " + inv.supplier_invoice_number,
+        "Invoice amount: " + money(inv.amount, inv.currency),
+        "Status: " + inv.status.replaceAll("_", " "),
+        inv.review_notes ? "RAG review note: " + inv.review_notes : "",
+        inv.payment_amount != null ? "Payment recorded: " + money(inv.payment_amount, inv.currency) : "",
+        inv.payment_date ? "Payment date: " + inv.payment_date : "",
+        inv.payment_method ? "Payment method: " + inv.payment_method : "",
+        inv.payment_reference ? "RAG payment reference: " + inv.payment_reference : "",
+        inv.acknowledgement_status ? "Your response: " + inv.acknowledgement_status.replaceAll("_", " ") : "",
+        inv.acknowledged_at ? "Acknowledged: " + new Date(inv.acknowledged_at).toLocaleString() : ""
+      ].filter(Boolean);
+      result.textContent = lines.join("\n");
+      if (inv.status === "awaiting_payee_acknowledgement") {
+        const panel = document.createElement("div");
+        panel.className = "section";
+        const heading = document.createElement("h3"); heading.textContent = "Confirm receipt of payment";
+        const explanation = document.createElement("p");
+        explanation.textContent = "Please confirm only what you actually received. If the money has not arrived or the amount is different, report that here; the invoice will remain open for follow-up.";
+        const form = document.createElement("form"); form.className = "form-grid";
+        form.innerHTML = '<label class="wide">Your response<select name="choice" required><option value="received_full">I received the full amount</option><option value="received_partial">I received only part of the amount</option><option value="not_received">I have not received the funds</option></select></label><label>Amount actually received<input name="received_amount" type="number" min="0" step="0.01" value="' + Number(inv.payment_amount || 0) + '"></label><label class="wide">Additional explanation (optional)<textarea name="note" rows="3" maxlength="1000"></textarea></label><div class="wide"><button type="submit">Submit payment acknowledgement</button></div>';
+        const choice = form.elements.choice;
+        const amountInput = form.elements.received_amount;
+        choice.addEventListener("change", () => { amountInput.disabled = choice.value === "not_received"; });
+        const submit = form.querySelector('button[type="submit"]');
+        form.addEventListener("submit", async (event) => {
+          event.preventDefault(); submit.disabled = true;
+          try {
+            const values = new FormData(form);
+            const { data: ack, error: ackError } = await db.functions.invoke("supplier-invoices", {
+              body: { action: "acknowledge", access_token: accessToken, choice: values.get("choice"),
+                received_amount: values.get("received_amount"), note: values.get("note") }
+            });
+            if (ackError) throw ackError;
+            if (!ack || !ack.success) throw new Error(ack?.error || "Acknowledgement was not recorded.");
+            result.textContent = ack.message;
+            ackArea.replaceChildren();
+            await trackSupplierInvoice(accessToken);
+          } catch (err) { result.textContent = err.message || "Acknowledgement failed."; submit.disabled = false; }
+        });
+        panel.append(heading, explanation, form); ackArea.append(panel);
+      } else if (inv.status === "paid_acknowledged") {
+        result.textContent += "\nPayment receipt has been acknowledged and this invoice is finalised.";
+      } else if (inv.status === "payment_disputed") {
+        result.textContent += "\nThis invoice remains open because a payment issue was reported.";
+      }
+    }
+
+    document.getElementById("supplier-invoice-track-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const token = new FormData(event.currentTarget).get("access_token");
+      try { await trackSupplierInvoice(String(token || "").trim()); }
+      catch (error) { document.getElementById("supplier-invoice-track-result").textContent = error.message || "Could not retrieve invoice."; }
+    });
 
     async function loadDashboard() {
       const status = document.getElementById("status");
