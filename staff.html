@@ -24,14 +24,30 @@ th{color:#536474;background:#f7f9f8}.actions{min-width:180px}.pill{display:inlin
 .tab-button[aria-selected="true"]{background:#173b35;color:#fff}
 .tab-panel{display:none}
 .tab-panel.active{display:block}
+.service-card{background:#fff;border:1px solid #dce5e1;border-radius:10px;margin:12px 0;padding:0 14px}
+.service-card summary{cursor:pointer;list-style:none;font-weight:bold;color:#173b35;padding:16px 4px}
+.service-card summary::-webkit-details-marker{display:none}
+.service-card summary:after{content:"＋";float:right;font-size:18px}
+.service-card[open] summary:after{content:"−"}
+.service-card>h2{margin-top:4px}
+.public-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.public-actions a{display:block;padding:15px;background:#e8efec;border-radius:9px;color:#173b35;text-decoration:none;font-weight:bold}
+.public-actions a:focus,.public-actions a:hover{background:#dce8e2}
+#public-dashboard{margin-top:14px}
+
 @media(max-width:600px){.tab-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.tab-button{width:100%;padding:12px 8px}}
 </style></head>
 <body>
 <header><h1>Representation and Accountability Group</h1><p>Unified financial accountability portal</p></header>
 <main>
-<div class="panel"><strong>RAG Portal</strong><p class="muted">Submit or track voucher requests and supplier invoices below. Authorised staff can sign in on this same page to review and manage all records.</p><nav class="tab-nav"><a href="#member-services">Public services</a><a href="#login-card">Staff sign in</a></nav></div>
+<div class="panel"><strong>RAG Portal</strong><p class="muted">Submit or track voucher requests and supplier invoices below. Authorised staff can sign in on this same page to review and manage all records.</p><nav class="public-actions" aria-label="Main actions">
+<a href="#voucher-service">Submit a voucher request</a>
+<a href="#invoice-service">Submit an invoice to RAG</a>
+<a href="#tracking-service">Track a submission / acknowledge payment</a>
+<a href="#login-card">Staff sign in</a>
+</nav></div>
     <div class="panel" id="member-services">
-      <h2 style="margin-top:0">Submit a Voucher Request</h2>
+      <details class="service-card" id="voucher-service"><summary>Submit a voucher request</summary><h2 style="margin-top:0">Submit a Voucher Request</h2>
       <p>Complete this form to submit a request for review. Keep the voucher number and access code shown after submission.</p>
       <form id="voucher-submit-form" class="form-grid">
         <label>Full name<input name="submitted_by_name" maxlength="120" required autocomplete="name"></label>
