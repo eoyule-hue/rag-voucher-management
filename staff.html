@@ -561,15 +561,15 @@ async function saveStatementCurrency(importId,currency,button){
 }
 async function loadBankRecords(){
  const archived=await activeArchiveKeys();
- const [imports,transactions]=await Promise.all([
+ const [imports,transactions,budgets,links]=await Promise.all([
   db.from("bank_statement_imports").select("id,file_name,account_currency,source_format,extraction_status,row_count,imported_at").order("imported_at",{ascending:false}).limit(50),
   db.from("bank_transactions").select("id,import_id,transaction_date,description,reference,amount,transaction_type,verification_status,reconciliation_status,review_note,matched_payment_id").order("transaction_date",{ascending:false}).limit(200),
   db.from("budget_allocations").select("id,project_name,budget_category,currency").order("project_name"),
   db.from("bank_transaction_budget_links").select("bank_transaction_id,budget_allocation_id")
  ]);
- if(imports.error)throw imports.error;if(transactions.error)throw transactions.error;
+ if(imports.error)throw imports.error;if(transactions.error)throw transactions.error;if(budgets.error)throw budgets.error;if(links.error)throw links.error;
  const ir=$("bank-import-rows");ir.replaceChildren();
- (imports.data||[]).filter(item=>!archived.has("bank_statement:"+item.id)).forEach(item=>{const tr=document.createElement("tr");tr.append(cell(item.file_name));const currencyCell=document.createElement("td");const currencySelect=document.createElement("select");["KES","USD","EUR","GBP","TZS","UGX"].forEach(cur=>currencySelect.add(new Option(cur,cur)));currencySelect.value=item.account_currency||"KES";currencyCell.append(currencySelect);const currencySave=document.createElement("button");currencySave.textContent="Save";currencySave.className="secondary";currencySave.addEventListener("click",()=>saveStatementCurrency(item.id,currencySelect.value,currencySave));currencyCell.append(currencySave);tr.append(currencyCell,cell(item.source_format),cell(item.extraction_status),cell(item.row_count),cell(item.imported_at?new Date(item.imported_at).toLocaleString():"—"));const td=document.createElement("td");if(["csv","excel"].includes(item.source_format)&&item.extraction_status!=="verified"){const b=document.createElement("button");b.textContent="Preview / map";b.addEventListener("click",()=>previewBankStatement(item.id));td.append(b);}else td.append(document.createTextNode("No extraction action"));const ab=archiveButton("bank_statement",item.id,"bank statement "+item.file_name);if(ab)td.append(ab);tr.append(td);ir.append(tr);});
+ (imports.data||[]).filter(item=>!archived.has("bank_statement:"+item.id)).forEach(item=>{const tr=document.createElement("tr");tr.append(cell(item.file_name));const currencyCell=document.createElement("td");const currencySelect=document.createElement("select");["KES","USD","EUR","GBP","TZS","UGX"].forEach(cur=>currencySelect.add(new Option(cur,cur)));currencySelect.add(new Option("Set currency",""));currencySelect.value=item.account_currency||"";currencyCell.append(currencySelect);const currencySave=document.createElement("button");currencySave.textContent="Save";currencySave.className="secondary";currencySave.addEventListener("click",()=>saveStatementCurrency(item.id,currencySelect.value,currencySave));currencyCell.append(currencySave);tr.append(currencyCell,cell(item.source_format),cell(item.extraction_status),cell(item.row_count),cell(item.imported_at?new Date(item.imported_at).toLocaleString():"—"));const td=document.createElement("td");if(["csv","excel"].includes(item.source_format)&&item.extraction_status!=="verified"){const b=document.createElement("button");b.textContent="Preview / map";b.addEventListener("click",()=>previewBankStatement(item.id));td.append(b);}else td.append(document.createTextNode("No extraction action"));const ab=archiveButton("bank_statement",item.id,"bank statement "+item.file_name);if(ab)td.append(ab);tr.append(td);ir.append(tr);});
  if(!ir.children.length){const tr=document.createElement("tr");tr.append(cell("No statements uploaded."));ir.append(tr);}
  const br=$("bank-transaction-rows");br.replaceChildren();
  (transactions.data||[]).filter(item=>!archived.has("bank_transaction:"+item.id)).forEach(item=>{
@@ -657,36 +657,53 @@ function parseBudgetCsv(text){
  });
 }
 async function loadBudgetRecords(){
- const [b,p,v,m]=await Promise.all([
+ const [b,p,v,m,links,tx,imports,archived]=await Promise.all([
   db.from("budget_allocations").select("id,project_name,budget_category,allocation_type,allocated_amount,currency,period_start,period_end,notes,created_at").order("created_at",{ascending:false}).limit(1000),
   db.from("payments").select("voucher_id,amount_paid,payment_date"),
   db.from("vouchers").select("id,department,currency"),
-  db.from("budget_monthly_allocations").select("id,budget_allocation_id,allocation_month,allocated_amount,notes,created_at").order("allocation_month",{ascending:false})
+  db.from("budget_monthly_allocations").select("id,budget_allocation_id,allocation_month,allocated_amount,notes,created_at").order("allocation_month",{ascending:false}),
+  db.from("bank_transaction_budget_links").select("bank_transaction_id,budget_allocation_id"),
+  db.from("bank_transactions").select("id,import_id,transaction_date,amount,transaction_type,verification_status"),
+  db.from("bank_statement_imports").select("id,account_currency"),
+  activeArchiveKeys()
  ]);
- if(b.error)throw b.error;if(p.error)throw p.error;if(v.error)throw v.error;if(m.error)throw m.error;
+ if(b.error)throw b.error;if(p.error)throw p.error;if(v.error)throw v.error;if(m.error)throw m.error;if(links.error)throw links.error;if(tx.error)throw tx.error;if(imports.error)throw imports.error;
  const projectByVoucher=new Map((v.data||[]).map(x=>[x.id,{project:x.department||"Unassigned",currency:x.currency||"KES"}]));
  const paidByProject=new Map();
  (p.data||[]).forEach(x=>{const project=projectByVoucher.get(x.voucher_id);if(!project)return;const key=project.project+"|"+project.currency;if(!paidByProject.has(key))paidByProject.set(key,[]);paidByProject.get(key).push({amount:Number(x.amount_paid||0),date:x.payment_date});});
+ const budgetById=new Map((b.data||[]).map(x=>[x.id,x]));
+ const txById=new Map((tx.data||[]).map(x=>[x.id,x]));
+ const importById=new Map((imports.data||[]).map(x=>[x.id,x]));
+ const actualByBudget=new Map(),actualByMonth=new Map();
+ (links.data||[]).forEach(link=>{
+  const t=txById.get(link.bank_transaction_id),budget=budgetById.get(link.budget_allocation_id);
+  if(!t||!budget||t.transaction_type!=="debit"||t.verification_status!=="verified"||archived.has("bank_transaction:"+t.id))return;
+  const imp=importById.get(t.import_id);if(!imp||imp.account_currency!==budget.currency)return;
+  actualByBudget.set(budget.id,(actualByBudget.get(budget.id)||0)+Number(t.amount||0));
+  const month=String(t.transaction_date).slice(0,7),key=budget.id+"|"+month;
+  actualByMonth.set(key,(actualByMonth.get(key)||0)+Number(t.amount||0));
+ });
  const groups=new Map();
- (b.data||[]).forEach(x=>{const key=[x.project_name,x.currency,x.period_start||"",x.period_end||""].join("|");if(!groups.has(key))groups.set(key,{project:x.project_name,currency:x.currency,start:x.period_start,end:x.period_end,allocated:0});groups.get(key).allocated+=Number(x.allocated_amount||0);});
+ (b.data||[]).forEach(x=>{const key=[x.project_name,x.currency,x.period_start||"",x.period_end||""].join("|");if(!groups.has(key))groups.set(key,{project:x.project_name,currency:x.currency,start:x.period_start,end:x.period_end,allocated:0,bankActual:0});groups.get(key).allocated+=Number(x.allocated_amount||0);groups.get(key).bankActual+=actualByBudget.get(x.id)||0;});
  const summary=$("budget-summary-rows");summary.replaceChildren();
  [...groups.values()].sort((x,y)=>x.project.localeCompare(y.project)||x.currency.localeCompare(y.currency)).forEach(g=>{
   const key=g.project+"|"+g.currency;const payments=paidByProject.get(key)||[];
   const paid=payments.filter(x=>(!g.start||!x.date||x.date>=g.start)&&(!g.end||!x.date||x.date<=g.end)).reduce((sum,x)=>sum+x.amount,0);
   const period=[g.start,g.end].filter(Boolean).join(" to ")||"All dates";
-  const tr=document.createElement("tr");tr.append(cell(g.project),cell(g.currency),cell(period),cell(money(g.allocated,g.currency)),cell(money(paid,g.currency)),cell(money(g.allocated-paid,g.currency)));summary.append(tr);
+  const tr=document.createElement("tr");tr.append(cell(g.project),cell(g.currency),cell(period),cell(money(g.allocated,g.currency)),cell(money(paid,g.currency)),cell(money(g.bankActual,g.currency)),cell(money(g.allocated-g.bankActual,g.currency)));summary.append(tr);
  });
- if(!summary.children.length){const tr=document.createElement("tr"),td=cell("No budget allocations have been entered yet.");td.colSpan=6;tr.append(td);summary.append(tr);}
+ if(!summary.children.length){const tr=document.createElement("tr"),td=cell("No budget allocations have been entered yet.");td.colSpan=7;tr.append(td);summary.append(tr);}
  const parentSelect=$("monthly-budget-parent");const prior=parentSelect.value;parentSelect.replaceChildren(new Option("Choose an approved budget line",""));
  (b.data||[]).forEach(x=>{const opt=new Option(x.project_name+" — "+x.budget_category+" ("+money(x.allocated_amount,x.currency)+")",x.id);parentSelect.add(opt);});
  if(prior&&(b.data||[]).some(x=>x.id===prior))parentSelect.value=prior;
  const monthlyRows=$("monthly-budget-rows");monthlyRows.replaceChildren();
  const parentById=new Map((b.data||[]).map(x=>[x.id,x]));
- (m.data||[]).forEach(x=>{const parent=parentById.get(x.budget_allocation_id);const tr=document.createElement("tr");const month=String(x.allocation_month).slice(0,7);tr.append(cell(parent?parent.project_name+" — "+parent.budget_category:"Budget line unavailable"),cell(month),cell(money(x.allocated_amount,parent?.currency||"KES")),cell(x.notes||"—"));monthlyRows.append(tr);});
- if(!monthlyRows.children.length){const tr=document.createElement("tr"),td=cell("No monthly allocations entered yet.");td.colSpan=4;tr.append(td);monthlyRows.append(tr);}
+ (m.data||[]).forEach(x=>{const parent=parentById.get(x.budget_allocation_id);const tr=document.createElement("tr");const month=String(x.allocation_month).slice(0,7);const actual=actualByMonth.get(x.budget_allocation_id+"|"+month)||0;tr.append(cell(parent?parent.project_name+" — "+parent.budget_category:"Budget line unavailable"),cell(month),cell(money(x.allocated_amount,parent?.currency||"KES")),cell(money(actual,parent?.currency||"KES")),cell(x.notes||"—"));monthlyRows.append(tr);});
+ if(!monthlyRows.children.length){const tr=document.createElement("tr"),td=cell("No monthly allocations entered yet.");td.colSpan=5;tr.append(td);monthlyRows.append(tr);}
  const lines=$("budget-line-rows");lines.replaceChildren();
- const monthlyTotals=new Map();(m.data||[]).forEach(x=>monthlyTotals.set(x.budget_allocation_id,(monthlyTotals.get(x.budget_allocation_id)||0)+Number(x.allocated_amount||0)));(b.data||[]).forEach(x=>{const tr=document.createElement("tr");const period=[x.period_start,x.period_end].filter(Boolean).join(" to ")||"Not specified";const monthly=monthlyTotals.get(x.id)||0;tr.append(cell(x.project_name),cell(x.allocation_type==="shared_operational_pool"?"Shared operational pool":"Direct implementation activity"),cell(x.budget_category),cell(money(x.allocated_amount,x.currency)),cell(money(monthly,x.currency)),cell(money(Number(x.allocated_amount)-monthly,x.currency)),cell(period),cell(x.notes||"—"),cell(x.created_at?new Date(x.created_at).toLocaleDateString():"—"));lines.append(tr);});
- if(!lines.children.length){const tr=document.createElement("tr"),td=cell("No budget lines found.");td.colSpan=9;tr.append(td);lines.append(tr);}
+ const monthlyTotals=new Map();(m.data||[]).forEach(x=>monthlyTotals.set(x.budget_allocation_id,(monthlyTotals.get(x.budget_allocation_id)||0)+Number(x.allocated_amount||0)));
+ (b.data||[]).forEach(x=>{const tr=document.createElement("tr");const period=[x.period_start,x.period_end].filter(Boolean).join(" to ")||"Not specified";const monthly=monthlyTotals.get(x.id)||0;const actual=actualByBudget.get(x.id)||0;tr.append(cell(x.project_name),cell(x.allocation_type==="shared_operational_pool"?"Shared operational pool":"Direct implementation activity"),cell(x.budget_category),cell(money(x.allocated_amount,x.currency)),cell(money(monthly,x.currency)),cell(money(actual,x.currency)),cell(money(Number(x.allocated_amount)-monthly,x.currency)),cell(period),cell(x.notes||"—"),cell(x.created_at?new Date(x.created_at).toLocaleDateString():"—"));lines.append(tr);});
+ if(!lines.children.length){const tr=document.createElement("tr"),td=cell("No budget lines found.");td.colSpan=10;tr.append(td);lines.append(tr);}
 }
 $("budget-line-form").addEventListener("submit",async e=>{e.preventDefault();const btn=$("budget-save-button");btn.disabled=true;try{
  const project=$("budget-project").value.trim(),category=$("budget-category").value.trim(),amount=Number($("budget-amount").value),currency=$("budget-currency").value,start=$("budget-start").value||null,end=$("budget-end").value||null;
