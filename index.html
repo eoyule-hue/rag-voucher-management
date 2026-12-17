@@ -187,8 +187,10 @@
         const position = financial.data || {};
 
         addCards("voucher-cards", data.vouchers || {});
-        addCards("payment-cards", data.payments || {});
-        addCards("payment-cards", data.retirements || {});
+        addCards("payment-cards", {
+          ...(data.payments || {}),
+          ...(data.retirements || {})
+        });
         addCards("bank-cards", data.bank_reconciliation || {});
 
         const rows = position.currency_summaries || [];
