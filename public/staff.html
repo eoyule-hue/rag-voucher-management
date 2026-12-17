@@ -474,7 +474,8 @@ document.querySelectorAll(".tab-button").forEach(button=>button.addEventListener
       document.getElementById(id).textContent = message;
     }
 
-    document.getElementById("voucher-submit-form").addEventListener("submit", async (event) => {
+    const legacyVoucherSubmitForm = document.getElementById("voucher-submit-form");
+    if (legacyVoucherSubmitForm) legacyVoucherSubmitForm.addEventListener("submit", async (event) => {
       event.preventDefault();
       const form = event.currentTarget;
       const button = form.querySelector('button[type="submit"]');
