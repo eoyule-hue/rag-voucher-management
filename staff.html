@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RAG Staff Workspace</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{font-family:Arial,sans-serif;color:#243247;background:#f3f6f5}*{box-sizing:border-box}body{margin:0}
+header{background:#173b35;color:#fff;padding:20px}header h1{margin:0 0 6px;font-size:22px}header p{margin:0;color:#e0e9e6}
+main{max-width:1100px;margin:22px auto;padding:0 14px}.panel{background:#fff;padding:18px;border-radius:11px;margin:14px 0;box-shadow:0 2px 8px #173b3510}
+h2{font-size:19px;color:#173b35;margin:0 0 14px}label{display:block;font-size:14px;margin:12px 0 5px;color:#536474}
+input,select,textarea{width:100%;padding:11px;border:1px solid #cbd5df;border-radius:7px;font:inherit;background:white}
+textarea{min-height:75px;resize:vertical}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+button{border:0;border-radius:7px;padding:11px 15px;background:#173b35;color:white;font-weight:bold;cursor:pointer;margin:8px 6px 0 0}
+button.secondary{background:#e8efec;color:#173b35}button.archive-button{background:#fff0ed;color:#9b2c20;border:1px solid #f0c7c0;padding:7px 10px}button:disabled{opacity:.55;cursor:wait}
+#status{padding:12px;background:#edf2f0;border-radius:8px;white-space:pre-wrap;margin:12px 0}
+.hidden{display:none!important}.muted{color:#687786;font-size:13px}.role{font-weight:bold}
+.table-wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:700px}th,td{text-align:left;padding:10px;border-bottom:1px solid #e7ece9;font-size:13px;vertical-align:top}
+th{color:#536474;background:#f7f9f8}.actions{min-width:180px}.pill{display:inline-block;padding:4px 8px;background:#edf2f0;border-radius:20px;font-size:12px}
+#login-card{max-width:440px;margin:35px auto}
+
+.tab-nav{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 18px}
+.tab-button{background:#e8efec;color:#173b35;border:1px solid #d5e1dc;margin:0;padding:11px 14px}
+.tab-button[aria-selected="true"]{background:#173b35;color:#fff}
+.tab-panel{display:none}
+.tab-panel.active{display:block}
+.service-card{background:#fff;border:1px solid #dce5e1;border-radius:10px;margin:12px 0;padding:0 14px}
+.service-card summary{cursor:pointer;list-style:none;font-weight:bold;color:#173b35;padding:16px 4px}
+.service-card summary::-webkit-details-marker{display:none}
+.service-card summary:after{content:"＋";float:right;font-size:18px}
+.service-card[open] summary:after{content:"−"}
+.service-card>h2{margin-top:4px}
+.public-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.public-actions a{display:block;padding:15px;background:#e8efec;border-radius:9px;color:#173b35;text-decoration:none;font-weight:bold}
+.public-actions a:focus,.public-actions a:hover{background:#dce8e2}
+#public-dashboard{margin-top:14px}
+
+@media(max-width:600px){.tab-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.tab-button{width:100%;padding:12px 8px}}
+</style></head>
+<body>
+<header><h1>Representation and Accountability Group</h1><p>Unified financial accountability portal</p></header>
+<main>
+<div class="panel"><strong>RAG Portal</strong><p class="muted">Submit or track voucher requests and supplier invoices below. Authorised staff can sign in on this same page to review and manage all records.</p><nav class="public-actions" aria-label="Main actions">
+<a href="#voucher-service">Submit a voucher request</a>
+<a href="#invoice-service">Submit an invoice to RAG</a>
+<a href="#tracking-service">Track a submission / acknowledge payment</a>
+<a href="#login-card">Staff sign in</a>
+</nav></div>
+    <div class="panel" id="member-services">
+      <details class="service-card" id="voucher-service"><summary>Submit a voucher request</summary><h2 style="margin-top:0">Submit a Voucher Request</h2>
+      <p>Complete this form to submit a request for review. Keep the voucher number and access code shown after submission.</p>
+      <form id="voucher-submit-form" class="form-grid">
+        <label>Full name<input name="submitted_by_name" maxlength="120" required autocomplete="name"></label>
+        <label>Email address<input name="submitted_by_email" type="email" maxlength="254" required autocomplete="email"></label>
+        <label>Department / project<input name="department" maxlength="120" required></label>
+        <label>Purpose<input name="purpose" maxlength="240" required></label>
+        <label>Amount requested<input name="amount" type="number" min="0.01" step="0.01" required></label>
+        <label>Currency<select name="currency"><option value="KES">KES</option><option value="USD">USD</option><option value="EUR">EUR</option><option value="GBP">GBP</option><option value="TZS">TZS</option><option value="UGX">UGX</option></select></label>
+        <label>Expected expenditure date<input name="expenditure_date" type="date" required></label>
+        <label class="wide">Description / justification<textarea name="description" rows="4" maxlength="3000" required></textarea></label>
+        <div class="wide"><button type="submit">Submit voucher request</button></div>
+      </form>
+      <div id="submit-result" class="notice" role="status" aria-live="polite"></div>
+      <hr>
+      <h2>Retrieve a Voucher</h2>
+      <p>Enter the voucher number and access code you received when submitting your request.</p>
+      <form id="voucher-retrieve-form" class="form-grid">
+        <label>Voucher number<input name="voucher_number" required maxlength="40"></label>
+        <label>Access code<input name="access_code" required maxlength="128" autocomplete="off"></label>
+        <div class="wide"><button type="submit">Retrieve voucher</button></div>
+      </form>
+      <div id="retrieve-result" class="notice" role="status" aria-live="polite"></div>
+
+      </details>
+      <details class="service-card" id="invoice-service"><summary>Submit an invoice to RAG</summary>
+      <h2>Submit an Invoice to RAG</h2>
+      <p>Suppliers, consultants, facilitators and other payees should submit invoices here for verification and payment processing. Keep the reference and secure access code displayed after submission.</p>
+      <form id="supplier-invoice-form" class="form-grid">
+        <label>Payee / organisation name<input name="payee_name" maxlength="120" required></label>
+        <label>Email address<input name="payee_email" type="email" maxlength="254" required></label>
+        <label>Phone number (optional)<input name="payee_phone" maxlength="40"></label>
+        <label>Supplier invoice number<input name="supplier_invoice_number" maxlength="100" required></label>
+        <label>Invoice date<input name="invoice_date" type="date" required></label>
+        <label>Amount invoiced<input name="amount" type="number" min="0.01" step="0.01" required></label>
+        <label>Currency<select name="currency"><option value="KES">KES</option><option value="USD">USD</option><option value="EUR">EUR</option><option value="GBP">GBP</option><option value="TZS">TZS</option><option value="UGX">UGX</option></select></label>
+        <label class="wide">Description of goods / services<input name="description" maxlength="2000" required></label>
+        <label class="wide">Upload invoice (PDF, JPG or PNG; max 10 MB)<input name="invoice_file" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required></label>
+        <div class="wide"><button type="submit">Submit invoice for verification</button></div>
+      </form>
+      <div id="supplier-invoice-submit-result" class="notice" role="status" aria-live="polite"></div>
+      </details>
+      <details class="service-card" id="tracking-service"><summary>Track a voucher or invoice / acknowledge payment</summary>
+      <h2>Track an Invoice / Acknowledge Payment</h2>
+      <p>Enter the secure access code received when the invoice was submitted. When RAG records payment, this page will prompt you to confirm whether the funds arrived.</p>
+      <form id="supplier-invoice-track-form" class="form-grid">
+        <label class="wide">Secure access code<input name="access_token" maxlength="64" minlength="64" required autocomplete="off"></label>
+        <div class="wide"><button type="submit">Track invoice</button></div>
+      </form>
+      <div id="supplier-invoice-track-result" class="notice" role="status" aria-live="polite"></div>
+      <div id="supplier-invoice-acknowledgement"></div>
+      </details>
+    </div>
+    <details class="service-card" id="public-dashboard"><summary>View financial accountability information</summary>
+    <div id="public-dashboard-status">Loading accountability information...</div>
+
+    <h2>Voucher Accountability</h2>
+    <div class="grid" id="voucher-cards"></div>
+
+    <h2>Payments and Retirements</h2>
+    <div class="grid" id="payment-cards"></div>
+
+    <h2>Bank Reconciliation</h2>
+    <div class="grid" id="bank-cards"></div>
+
+    <h2>Financial Position</h2>
+    <div class="section">
+      <table>
+        <thead>
+          <tr>
+            <th>Currency</th>
+            <th>Funds received</th>
+            <th>Budget allocated</th>
+            <th>Payments recorded</th>
+            <th>Verified expenditure</th>
+            <th>Funds returned</th>
+            <th>Remaining allocated budget</th>
+            <th>Received but not allocated</th>
+          </tr>
+        </thead>
+        <tbody id="financial-table">
+          <tr><td colspan="8">Loading...</td></tr>
+        </tbody>
+      </table>
+    </div>
+    </details>
+<section id="login-card" class="panel">
+<h2>Staff sign in</h2><p class="muted">Access is restricted to the Coordinator and Assistant Coordinator.</p>
+<form id="login-form">
+<label for="email">Email address</label><input id="email" type="email" autocomplete="username" required>
+<label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required>
+<button id="login-button" type="submit">Sign in</button>
+</form></section>
+<section id="workspace" class="hidden">
+<div class="panel">
+<div class="grid"><div><strong id="staff-name"></strong><div class="muted">Signed-in staff member</div></div><div><span id="staff-role" class="role"></span><div class="muted">Verified role</div></div></div>
+<button id="refresh-button" class="secondary">Refresh records</button><button id="signout-button" class="secondary">Sign out</button>
+</div>
+<div id="status" role="status" aria-live="polite">Signed in.</div>
+<nav class="tab-nav" role="tablist" aria-label="Staff workspace sections">
+<button type="button" class="tab-button" role="tab" data-tab="overview" aria-selected="true">Overview</button>
+<button type="button" class="tab-button" role="tab" data-tab="vouchers" aria-selected="false">Vouchers</button>
+<button type="button" class="tab-button" role="tab" data-tab="payments" aria-selected="false">Payments</button>
+<button type="button" class="tab-button" role="tab" data-tab="supplier-invoices" aria-selected="false">Supplier invoices</button>
+<button type="button" class="tab-button" role="tab" data-tab="retirements" aria-selected="false">Retirements</button>
+<button type="button" class="tab-button" role="tab" data-tab="bank" aria-selected="false">Bank reconciliation</button>
+<button type="button" class="tab-button" role="tab" data-tab="budgets" aria-selected="false">Budgets</button>
+</nav>
+<section id="tab-overview" class="panel tab-panel active" role="tabpanel"><h2>Overview</h2>
+<div class="service-card" style="padding:14px"><h3 style="margin:4px 0 10px;color:#173b35">Approval and verification guide</h3>
+<p><strong>Vouchers:</strong> Submitted → Coordinator review → Assistant Coordinator review → Approved or returned/rejected → Payment recorded with proof.</p>
+<p><strong>Supplier invoices:</strong> Submitted by payee → Staff verification → RAG payment recorded with proof → Payee confirms receipt. A disputed or partial receipt remains open.</p>
+<p><strong>Retirement reports:</strong> Submitted after an advance/payment → Staff checks receipts and amounts → Verified or returned for correction. Spent plus returned must equal the confirmed payment.</p>
+<p><strong>Bank statements:</strong> Uploaded → Columns checked and transactions imported → <strong>each transaction</strong> verified or flagged → Verified debits matched to a voucher payment where applicable and assigned to a budget line. Uploading a statement alone does not mean it is verified.</p>
+<p><strong>Budgets:</strong> Approved budget lines and monthly allocations are recorded for tracking. They do not approve a voucher, invoice or bank transaction.</p>
+<p class="muted">Both the Coordinator and Assistant Coordinator can carry out the review actions currently enabled in their respective queues. The voucher workflow has a two-stage Coordinator-then-Assistant-Coordinator sequence. Bank statement checks are recorded per transaction, not as a separate whole-statement approval.</p></div><p class="muted">Your RAG staff workspace brings all financial accountability activities together. Use the tabs above to review records and complete your assigned actions. Both authorised staff members use this same workspace with their own login.</p><p class="muted">Select <strong>Refresh records</strong> above to update the information across the workspace.</p><details class="service-card" id="archived-records"><summary>Archived records (Coordinator only can restore)</summary><p class="muted">Archived records are hidden from active work lists but remain preserved with their original data and audit history. Restore a record to return it to the active list.</p><div class="table-wrap"><table><thead><tr><th>Record</th><th>Archived</th><th>Reason</th><th>Action</th></tr></thead><tbody id="archived-record-rows"><tr><td colspan="4">Loading…</td></tr></tbody></table></div></details></section>
+<section id="tab-vouchers" class="panel tab-panel" role="tabpanel"><h2>Voucher requests</h2><p class="muted">The database enforces the two-stage review sequence: Coordinator first, then Assistant Coordinator. The status column shows the current stage; only the staff member responsible for that stage can submit the review.</p>
+<div class="table-wrap"><table><thead><tr><th>Voucher</th><th>Submitted by</th><th>Purpose / description</th><th>Amount</th><th>Current approval stage</th><th class="actions">Next approval action</th></tr></thead><tbody id="voucher-rows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></section>
+<section id="tab-payments" class="panel tab-panel" role="tabpanel"><h2>Record a payment</h2><p class="muted">Payment recording is available only for approved vouchers. The database function checks the approved amount.</p>
+<form id="payment-form">
+<div class="grid"><div><label for="payment-voucher">Approved voucher</label><select id="payment-voucher" required><option value="">Select an approved voucher</option></select></div>
+<div><label for="payment-date">Payment date</label><input id="payment-date" type="date" required></div>
+<div><label for="payment-amount">Amount paid (KES)</label><input id="payment-amount" type="number" min="0.01" step="0.01" required></div>
+<div><label for="payment-method">Payment method</label><select id="payment-method" required><option value="">Choose method</option><option>Bank transfer</option><option>Mobile money</option><option>Cash</option><option>Cheque</option><option>Other</option></select></div>
+<div class="wide"><label for="payment-reference">Payment reference</label><input id="payment-reference" maxlength="160" placeholder="Transaction or cheque reference" required></div><div class="wide"><label for="payment-proof">Proof of payment (PDF, JPG or PNG; max 10 MB)</label><input id="payment-proof" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required></div></div>
+<button id="payment-button" type="submit">Record payment</button></form></section>
+<section id="tab-bank" class="panel tab-panel" role="tabpanel"><h2>Bank statements and reconciliation</h2>
+<p class="muted">Upload CSV or Excel statements, set the account currency, preview the columns and import the transactions. PDF and image files can be stored, but automated OCR is not enabled. Importing is not approval: every transaction must be individually verified or flagged. Only verified debits can then be matched to a voucher payment or assigned to a budget line. Suggested matches are never automatic.</p>
+<form id="bank-upload-form"><div class="grid"><div><label for="bank-account">Bank account label (optional)</label><input id="bank-account" maxlength="120" placeholder="e.g. RAG Operations"></div><div><label for="bank-account-currency">Bank account currency</label><select id="bank-account-currency" required><option value="KES">KES</option><option value="USD">USD</option><option value="EUR">EUR</option><option value="GBP">GBP</option><option value="TZS">TZS</option><option value="UGX">UGX</option></select></div><div><label for="bank-file">Statement file (CSV, XLS, XLSX; max 20 MB)</label><input id="bank-file" type="file" accept=".csv,.xls,.xlsx,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required></div></div><button id="bank-upload-button" type="submit">Upload statement</button></form>
+<div id="bank-preview" class="hidden"><h3>Review statement columns</h3><p id="bank-preview-summary" class="muted"></p><div id="bank-column-mapping" class="grid"></div><div class="table-wrap"><table><thead id="bank-preview-head"></thead><tbody id="bank-preview-rows"></tbody></table></div><button id="bank-import-button">Import transactions for review</button><button id="bank-cancel-preview" class="secondary">Cancel preview</button></div>
+<h3>Uploaded statements</h3><div class="table-wrap"><table><thead><tr><th>Statement file</th><th>Account currency</th><th>File format</th><th>Import / extraction status (not approval)</th><th>Rows</th><th>Uploaded</th><th>Next action</th></tr></thead><tbody id="bank-import-rows"><tr><td colspan="7">Loading…</td></tr></tbody></table></div>
+<h3>Bank transactions</h3><p class="muted">Verify each transaction first. Only verified debits can be matched to recorded voucher payments. Use a reason when ignoring a transaction or reversing a match.</p><div class="table-wrap"><table><thead><tr><th>Transaction date / details</th><th>Amount</th><th>Type</th><th>Verification status</th><th>Payment reconciliation status</th><th>Budget classification</th><th>Next review action</th></tr></thead><tbody id="bank-transaction-rows"><tr><td colspan="7">Loading…</td></tr></tbody></table></div></section>\n<section id="tab-budgets" class="panel tab-panel" role="tabpanel">
+<h2>Budgets and allocations</h2>
+<p class="muted">Enter the approved project budget first. Direct implementation activities are tracked separately from the shared Coordination and Contingency pools. The shared pools cover airtime reimbursements, stipends, administrative functions and miscellaneous costs. Monthly allocations are entered below as a breakdown of an approved line, not as additional project funding.</p>
+<details class="service-card" open><summary>Add one budget line</summary>
+<form id="budget-line-form">
+<div class="grid">
+<div><label for="budget-project">Project / funding stream</label><input id="budget-project" maxlength="160" required placeholder="e.g. SHA Evaluation"></div>
+<div><label for="budget-category">Budget category / line</label><input id="budget-category" maxlength="160" required placeholder="e.g. Coordination"></div>
+<div><label for="budget-type">Budget line type</label><select id="budget-type"><option value="activity">Direct implementation activity</option><option value="shared_operational_pool">Shared operational pool (Coordination / Contingency)</option></select></div>
+<div><label for="budget-amount">Allocated amount</label><input id="budget-amount" type="number" min="0.01" step="0.01" required></div>
+<div><label for="budget-currency">Currency</label><select id="budget-currency"><option>KES</option><option>USD</option><option>EUR</option><option>GBP</option><option>TZS</option><option>UGX</option></select></div>
+<div><label for="budget-start">Period starts (optional)</label><input id="budget-start" type="date"></div>
+<div><label for="budget-end">Period ends (optional)</label><input id="budget-end" type="date"></div>
+<div class="wide"><label for="budget-notes">Notes (optional)</label><textarea id="budget-notes" maxlength="2000" placeholder="Approval reference, funder, or other notes"></textarea></div>
+</div><button id="budget-save-button" type="submit">Save budget line</button>
+</form></details>
+<details class="service-card"><summary>Upload a budget sheet (CSV)</summary>
+<p class="muted">Save your approved budget spreadsheet as CSV first. The template includes allocation_type; Coordination and Contingency are automatically classified as shared operational pools. You can upload up to 500 budget lines at once.</p>
+<button type="button" class="secondary" id="budget-template-button">Download CSV template</button>
+<label for="budget-csv-file">Choose CSV budget file</label><input id="budget-csv-file" type="file" accept=".csv,text/csv">
+<button type="button" id="budget-import-button">Import budget lines</button>
+</details>
+<h3>Monthly allocations</h3>
+<p class="muted">Break down an approved activity, Coordination or Contingency line into monthly amounts. A monthly breakdown cannot exceed its approved parent budget line and is not added again to the total project budget.</p>
+<details class="service-card" open><summary>Add a monthly allocation</summary>
+<form id="monthly-budget-form"><div class="grid">
+<div class="wide"><label for="monthly-budget-parent">Approved budget line</label><select id="monthly-budget-parent" required><option value="">Choose an approved budget line</option></select></div>
+<div><label for="monthly-budget-month">Month</label><input id="monthly-budget-month" type="month" required></div>
+<div><label for="monthly-budget-amount">Monthly amount</label><input id="monthly-budget-amount" type="number" min="0.01" step="0.01" required></div>
+<div class="wide"><label for="monthly-budget-notes">Notes (optional)</label><input id="monthly-budget-notes" maxlength="1000" placeholder="Purpose or planned monthly activities"></div>
+</div><button id="monthly-budget-save-button" type="submit">Save monthly allocation</button></form></details>
+<div class="table-wrap"><table><thead><tr><th>Approved budget line</th><th>Month</th><th>Monthly allocation</th><th>Verified bank debits</th><th>Notes</th></tr></thead><tbody id="monthly-budget-rows"><tr><td colspan="5">Loading…</td></tr></tbody></table></div>
+<h3>Verified bank debits not yet assigned to a budget line</h3>
+<p class="muted">These are verified bank-statement debits that have not yet been classified against an approved budget line. They are not included in the budget actual-spend totals until assigned.</p>
+<div class="table-wrap"><table><thead><tr><th>Bank currency</th><th>Unassigned transactions</th><th>Unassigned amount</th></tr></thead><tbody id="budget-unassigned-bank-rows"><tr><td colspan="3">Loading…</td></tr></tbody></table></div>
+<h3>Budget summary by project</h3><div class="table-wrap"><table><thead><tr><th>Project</th><th>Currency</th><th>Budget period</th><th>Total approved budget</th><th>Payments recorded</th><th>Verified bank debits</th><th>Project balance</th></tr></thead><tbody id="budget-summary-rows"><tr><td colspan="7">Loading…</td></tr></tbody></table></div>
+<h3>Budget lines</h3><div class="table-wrap"><table><thead><tr><th>Project</th><th>Budget type</th><th>Category / line</th><th>Approved amount</th><th>Monthly allocated</th><th>Verified bank debits</th><th>Not yet allocated by month</th><th>Period</th><th>Notes</th><th>Recorded</th></tr></thead><tbody id="budget-line-rows"><tr><td colspan="10">Loading…</td></tr></tbody></table></div>
+<p class="muted">To compare expenditure, the project name on a voucher must match the project name in the budget. This summary compares approved allocations with payments recorded in RAG's voucher payment register; it does not replace bank reconciliation or retirement verification.</p>
+</section>
+<section id="tab-supplier-invoices" class="panel tab-panel" role="tabpanel"><h2>Incoming supplier / payee invoices</h2><p class="muted">Invoices submitted to RAG appear here. The Coordinator and Assistant Coordinator can verify them, record RAG payments and review payee acknowledgements or disputes. Payment is made outside this system; recording it here does not initiate a transfer.</p><div class="table-wrap"><table><thead><tr><th>Reference / invoice</th><th>Payee</th><th>Amount</th><th>Current verification / payment stage</th><th>Submitted</th><th>Next action / evidence</th></tr></thead><tbody id="supplier-invoice-rows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></section>
+<section id="tab-retirements" class="panel tab-panel" role="tabpanel"><h2>Retirement reports</h2><p class="muted">Review submitted retirement reports. Verification is restricted by the server to the Coordinator and Assistant Coordinator. The server checks that expenditure plus returned funds equals the confirmed payment.</p>
+<div class="table-wrap"><table><thead><tr><th>Voucher ID</th><th>Amount spent</th><th>Amount returned</th><th>Explanation</th><th>Current verification status</th><th>Submitted</th><th>Next verification action</th></tr></thead><tbody id="retirement-rows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></section>
+</section></main>
+<script>
+const SUPABASE_URL="https://fnaodttsairhslxxulpy.supabase.co";
+const SUPABASE_ANON_KEY="sb_publishable_VVghUc5IhW8XnPD8qk3fvA_V5hsyLDl";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+const $=id=>document.getElementById(id);
+const statusBox=$("status");
+let activeRole=null;let activeUserId=null;let approvedVouchers=[];
+
+function setStatus(message){statusBox.textContent=message;}
+function activateStaffTab(name){
+ document.querySelectorAll(".tab-button").forEach(button=>{const selected=button.dataset.tab===name;button.setAttribute("aria-selected",selected?"true":"false");});
+ document.querySelectorAll(".tab-panel").forEach(panel=>panel.classList.toggle("active",panel.id==="tab-"+name));
+}
+document.querySelectorAll(".tab-button").forEach(button=>button.addEventListener("click",()=>activateStaffTab(button.dataset.tab)));
+
+    function addCards(containerId, data) {
+      const container = document.getElementById(containerId);
+      container.innerHTML = "";
+
+      Object.entries(data || {}).forEach(([key, value]) => {
+        if (value !== null && typeof value === "object") return;
+
+        const card = document.createElement("div");
+        card.className = "card";
+
+        const heading = document.createElement("h3");
+        heading.textContent = key.replace(/_/g, " ");
+
+        const amount = document.createElement("div");
+        amount.className = "value";
+        amount.textContent =
+          typeof value === "number" ? value.toLocaleString() :
+          value === null ? "—" : String(value);
+
+        card.appendChild(heading);
+        card.appendChild(amount);
+        container.appendChild(card);
+      });
+    }
+    const supplierInvoiceForm = document.getElementById("supplier-invoice-form");
+    supplierInvoiceForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const button = supplierInvoiceForm.querySelector('button[type="submit"]');
+      button.disabled = true;
+      const result = document.getElementById("supplier-invoice-submit-result");
+      result.textContent = "Submitting invoice securely...";
+      try {
+        const formData = new FormData(supplierInvoiceForm);
+        const response = await fetch(SUPABASE_URL + "/functions/v1/supplier-invoices", {
+          method: "POST", headers: { "apikey": SUPABASE_ANON_KEY }, body: formData
+        });
+        const data = await response.json();
+        if (!response.ok || !data.success) throw new Error(data.error || "Invoice submission failed.");
+        result.textContent = data.message + "\nReference: " + data.reference + "\nSecure access code: " + data.access_token + "\nKeep these details. The access code is shown only once.";
+        supplierInvoiceForm.reset();
+      } catch (error) {
+        result.textContent = error.message || "Invoice submission failed. Please try again.";
+      } finally { button.disabled = false; }
+    });
+
+    async function trackSupplierInvoice(accessToken) {
+      const result = document.getElementById("supplier-invoice-track-result");
+      const ackArea = document.getElementById("supplier-invoice-acknowledgement");
+      ackArea.replaceChildren();
+      result.textContent = "Retrieving invoice status...";
+      const { data, error } = await db.functions.invoke("supplier-invoices", {
+        body: { action: "status", access_token: accessToken }
+      });
+      if (error) throw error;
+      if (!data || !data.success) throw new Error(data?.error || "Could not retrieve invoice.");
+      const inv = data.invoice;
+      const lines = [
+        "Reference: " + inv.reference,
+        "Your invoice number: " + inv.supplier_invoice_number,
+        "Invoice amount: " + money(inv.amount, inv.currency),
+        "Status: " + inv.status.replaceAll("_", " "),
+        inv.review_notes ? "RAG review note: " + inv.review_notes : "",
+        inv.payment_amount != null ? "Payment recorded: " + money(inv.payment_amount, inv.currency) : "",
+        inv.payment_date ? "Payment date: " + inv.payment_date : "",
+        inv.payment_method ? "Payment method: " + inv.payment_method : "",
+        inv.payment_reference ? "RAG payment reference: " + inv.payment_reference : "",
+        inv.acknowledgement_status ? "Your response: " + inv.acknowledgement_status.replaceAll("_", " ") : "",
+        inv.acknowledged_at ? "Acknowledged: " + new Date(inv.acknowledged_at).toLocaleString() : ""
+      ].filter(Boolean);
+      result.textContent = lines.join("\n");
+      if (inv.status === "returned_for_correction") {
+        const panel = document.createElement("div");
+        panel.className = "section";
+        const heading = document.createElement("h3"); heading.textContent = "Resubmit corrected invoice";
+        const note = document.createElement("p"); note.textContent = inv.review_notes || "RAG has requested a correction. Update the details and attach the corrected invoice.";
+        const form = document.createElement("form"); form.className = "form-grid";
+        form.innerHTML = '<label>Supplier invoice number<input name="supplier_invoice_number" maxlength="100" value="' + String(inv.supplier_invoice_number).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;") + '" required></label><label>Invoice date<input name="invoice_date" type="date" required></label><label>Corrected amount<input name="amount" type="number" min="0.01" step="0.01" value="' + Number(inv.amount) + '" required></label><label>Currency<select name="currency"><option value="KES">KES</option><option value="USD">USD</option><option value="EUR">EUR</option><option value="GBP">GBP</option><option value="TZS">TZS</option><option value="UGX">UGX</option></select></label><label class="wide">Description<input name="description" maxlength="2000" required></label><label class="wide">Corrected invoice (PDF/JPG/PNG, max 10 MB)<input name="invoice_file" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required></label><div class="wide"><button type="submit">Resubmit corrected invoice</button></div>';
+        const submit = form.querySelector('button[type="submit"]');
+        form.addEventListener("submit", async (event) => {
+          event.preventDefault(); submit.disabled = true;
+          try {
+            const fd = new FormData(form); fd.append("action", "resubmit"); fd.append("access_token", accessToken);
+            const response = await fetch(SUPABASE_URL + "/functions/v1/supplier-invoices", { method: "POST", headers: { "apikey": SUPABASE_ANON_KEY }, body: fd });
+            const revised = await response.json();
+            if (!response.ok || !revised.success) throw new Error(revised.error || "Corrected invoice could not be resubmitted.");
+            result.textContent = revised.message + " Reference: " + revised.reference;
+            await trackSupplierInvoice(accessToken);
+          } catch (err) { result.textContent = err.message || "Resubmission failed."; submit.disabled = false; }
+        });
+        panel.append(heading, note, form); ackArea.append(panel);
+      }
+      if (inv.status === "awaiting_payee_acknowledgement") {
+        const panel = document.createElement("div");
+        panel.className = "section";
+        const heading = document.createElement("h3"); heading.textContent = "Confirm receipt of payment";
+        const explanation = document.createElement("p");
+        explanation.textContent = "Please confirm only what you actually received. If the money has not arrived or the amount is different, report that here; the invoice will remain open for follow-up.";
+        const form = document.createElement("form"); form.className = "form-grid";
+        form.innerHTML = '<label class="wide">Your response<select name="choice" required><option value="received_full">I received the full amount</option><option value="received_partial">I received only part of the amount</option><option value="not_received">I have not received the funds</option></select></label><label>Amount actually received<input name="received_amount" type="number" min="0" step="0.01" value="' + Number(inv.payment_amount || 0) + '"></label><label class="wide">Additional explanation (optional)<textarea name="note" rows="3" maxlength="1000"></textarea></label><div class="wide"><button type="submit">Submit payment acknowledgement</button></div>';
+        const choice = form.elements.choice;
+        const amountInput = form.elements.received_amount;
+        choice.addEventListener("change", () => { amountInput.disabled = choice.value === "not_received"; });
+        const submit = form.querySelector('button[type="submit"]');
+        form.addEventListener("submit", async (event) => {
+          event.preventDefault(); submit.disabled = true;
+          try {
+            const values = new FormData(form);
+            const { data: ack, error: ackError } = await db.functions.invoke("supplier-invoices", {
+              body: { action: "acknowledge", access_token: accessToken, choice: values.get("choice"),
+                received_amount: values.get("received_amount"), note: values.get("note") }
+            });
+            if (ackError) throw ackError;
+            if (!ack || !ack.success) throw new Error(ack?.error || "Acknowledgement was not recorded.");
+            result.textContent = ack.message;
+            ackArea.replaceChildren();
+            await trackSupplierInvoice(accessToken);
+          } catch (err) { result.textContent = err.message || "Acknowledgement failed."; submit.disabled = false; }
+        });
+        panel.append(heading, explanation, form); ackArea.append(panel);
+      } else if (inv.status === "paid_acknowledged") {
+        result.textContent += "\nPayment receipt has been acknowledged and this invoice is finalised.";
+      } else if (inv.status === "payment_disputed") {
+        result.textContent += "\nThis invoice remains open because a payment issue was reported.";
+      }
+    }
+
+    document.getElementById("supplier-invoice-track-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const token = new FormData(event.currentTarget).get("access_token");
+      try { await trackSupplierInvoice(String(token || "").trim()); }
+      catch (error) { document.getElementById("supplier-invoice-track-result").textContent = error.message || "Could not retrieve invoice."; }
+    });
+
+
+    async function loadDashboard() {
+      const status = document.getElementById("public-dashboard-status");
+
+      try {
+        const [accountability, financial] = await Promise.all([
+          db.rpc("get_public_accountability_summary"),
+          db.rpc("get_financial_position_summary")
+        ]);
+
+        if (accountability.error) throw accountability.error;
+        if (financial.error) throw financial.error;
+
+        const data = accountability.data || {};
+        const position = financial.data || {};
+
+        addCards("voucher-cards", data.vouchers || {});
+        addCards("payment-cards", {
+          ...(data.payments || {}),
+          ...(data.retirements || {})
+        });
+        addCards("bank-cards", data.bank_reconciliation || {});
+
+        const rows = position.currency_summaries || [];
+        const tbody = document.getElementById("financial-table");
+        tbody.innerHTML = "";
+
+        if (!rows.length) {
+          tbody.innerHTML =
+            '<tr><td colspan="8">No financial entries have been recorded yet.</td></tr>';
+        } else {
+          rows.forEach(item => {
+            const currency = item.currency || "KES";
+            const fields = [
+              currency,
+              money(item.funds_received, currency),
+              money(item.budget_allocated, currency),
+              money(item.payments_recorded, currency),
+              money(item.verified_expenditure, currency),
+              money(item.verified_funds_returned, currency),
+              money(item.remaining_allocated_budget, currency),
+              money(item.funds_received_not_allocated, currency)
+            ];
+
+            const tr = document.createElement("tr");
+            fields.forEach(value => {
+              const td = document.createElement("td");
+              td.textContent = value;
+              tr.appendChild(td);
+            });
+            tbody.appendChild(tr);
+          });
+        }
+
+        status.textContent = "Accountability information loaded successfully.";
+      } catch (error) {
+        status.textContent =
+          "Dashboard could not load. Please check the Supabase settings and connection.";
+        console.error(error);
+      }
+    }
+    function showMessage(id, message) {
+      document.getElementById(id).textContent = message;
+    }
+
+    document.getElementById("voucher-submit-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const button = form.querySelector('button[type="submit"]');
+      button.disabled = true;
+      showMessage("submit-result", "Submitting your request...");
+      const values = Object.fromEntries(new FormData(form).entries());
+      values.amount = Number(values.amount);
+      try {
+        const { data, error } = await db.functions.invoke("Submit--voucher-secure", { body: values });
+        if (error) throw error;
+        if (!data || !data.success || !data.voucher_number || !data.access_code) {
+          throw new Error(data?.error || "The submission response was incomplete.");
+        }
+        showMessage("submit-result",
+          "Your voucher request was submitted.\nVoucher number: " + data.voucher_number +
+          "\nAccess code: " + data.access_code +
+          "\nSave both details securely. The access code will not be shown again.");
+        form.reset();
+      } catch (error) {
+        showMessage("submit-result", error.message || "Submission failed. Please try again.");
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    document.getElementById("voucher-retrieve-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const button = form.querySelector('button[type="submit"]');
+      button.disabled = true;
+      showMessage("retrieve-result", "Retrieving your voucher...");
+      const values = Object.fromEntries(new FormData(form).entries());
+      try {
+        const { data, error } = await db.functions.invoke("retrieve-voucher", { body: values });
+        if (error) throw error;
+        if (!data || !data.success || !data.voucher) {
+          throw new Error(data?.error || "Voucher could not be retrieved.");
+        }
+        const v = data.voucher;
+        showMessage("retrieve-result",
+          "Voucher: " + v.voucher_number +
+          "\nName: " + v.submitted_by_name +
+          "\nDepartment / project: " + v.department +
+          "\nPurpose: " + v.purpose +
+          "\nDescription: " + v.description +
+          "\nAmount: " + v.currency + " " + Number(v.amount).toLocaleString() +
+          "\nExpenditure date: " + v.expenditure_date +
+          "\nStatus: " + v.status +
+          "\nSubmitted: " + new Date(v.created_at).toLocaleString());
+      } catch (error) {
+        showMessage("retrieve-result", error.message || "Retrieval failed. Please check your details.");
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+function cell(value){const td=document.createElement("td");td.textContent=value==null?"—":String(value);return td;}
+function money(amount,currency="KES"){return new Intl.NumberFormat("en-KE",{style:"currency",currency}).format(Number(amount||0));}
+async function activeArchiveKeys(){
+ const {data,error}=await db.from("record_archives").select("entity_type,record_id").is("restored_at",null);
+ if(error)throw error;
+ return new Set((data||[]).map(x=>x.entity_type+":"+x.record_id));
+}
+function archiveButton(type,id,label){
+ if(activeRole!=="coordinator")return null;
+ const b=document.createElement("button");b.type="button";b.className="archive-button";b.textContent="🗑";b.title="Archive "+label;b.setAttribute("aria-label","Archive "+label);
+ b.addEventListener("click",()=>archiveRecord(type,id,label,b));return b;
+}
+async function archiveRecord(type,id,label,button){
+ const reason=window.prompt("Why are you archiving this "+label+"? (At least 5 characters)");
+ if(reason===null)return;
+ if(reason.trim().length<5){setStatus("Please enter an archive reason of at least 5 characters.");return;}
+ if(!window.confirm("Archive this "+label+"? It will disappear from active lists, but its financial records and audit history will be preserved."))return;
+ button.disabled=true;
+ try{const {data,error}=await db.rpc("archive_financial_record",{p_entity_type:type,p_record_id:id,p_reason:reason.trim()});if(error)throw error;setStatus(label+" archived. Original records and linked evidence have been preserved.");await loadRecords();}
+ catch(e){setStatus("Could not archive "+label+": "+e.message);button.disabled=false;}
+}
+async function loadArchivedRecords(){
+ const body=$("archived-record-rows");if(!body)return;
+ const {data,error}=await db.from("record_archives").select("id,entity_type,record_id,record_snapshot,archive_reason,archived_at,restored_at").order("archived_at",{ascending:false}).limit(200);
+ if(error)throw error;body.replaceChildren();
+ const names={voucher:"Voucher",supplier_invoice:"Supplier invoice",retirement_report:"Retirement report",bank_statement:"Bank statement",bank_transaction:"Bank transaction"};
+ (data||[]).forEach(item=>{
+  const snap=item.record_snapshot||{};
+  const label=item.entity_type==="voucher"?(snap.voucher_number||snap.id):
+   item.entity_type==="supplier_invoice"?(snap.reference||snap.supplier_invoice_number||snap.id):
+   item.entity_type==="retirement_report"?("Voucher "+(snap.voucher_id||"")):
+   item.entity_type==="bank_statement"?(snap.file_name||snap.id):
+   (snap.transaction_date||"")+" "+(snap.description||snap.reference||snap.id);
+  const tr=document.createElement("tr");tr.append(cell(names[item.entity_type]+" · "+label),cell(new Date(item.archived_at).toLocaleString()),cell(item.archive_reason));
+  const td=document.createElement("td");
+  if(item.restored_at){td.textContent="Restored "+new Date(item.restored_at).toLocaleString();}
+  else if(activeRole==="coordinator"){const b=document.createElement("button");b.type="button";b.className="secondary";b.textContent="Restore";b.addEventListener("click",async()=>{if(!window.confirm("Restore this record to its active list?"))return;b.disabled=true;try{const {error:e}=await db.rpc("restore_archived_record",{p_archive_id:item.id});if(e)throw e;setStatus("Record restored.");await loadRecords();}catch(e){setStatus("Could not restore record: "+e.message);b.disabled=false;}});td.append(b);}
+  else td.textContent="Coordinator restore only";
+  tr.append(td);body.append(tr);
+ });
+ if(!body.children.length){const tr=document.createElement("tr"),td=cell("No archived records.");td.colSpan=4;tr.append(td);body.append(tr);}
+}
+async function verifyStaff(user){
+ const {data:profile,error}=await db.from("profiles").select("full_name,role").eq("id",user.id).maybeSingle();
+ if(error)throw error;
+ if(!profile||!["coordinator","assistant_coordinator"].includes(profile.role)){await db.auth.signOut();throw new Error("This account is not authorised for the staff workspace.");}
+ activeRole=profile.role;activeUserId=user.id;$("staff-name").textContent=profile.full_name||user.email||"Staff member";
+ $("staff-role").textContent=profile.role==="coordinator"?"Coordinator":"Assistant Coordinator";
+ $("login-card").classList.add("hidden");$("workspace").classList.remove("hidden");
+ await loadRecords();
+}
+async function reviewRetirement(voucherId,decision,comments,button){
+ button.disabled=true;
+ try{
+  const {data:{session}}=await db.auth.getSession();
+  if(!session?.access_token)throw new Error("Your staff session has expired. Sign in again.");
+  const response=await fetch(SUPABASE_URL+"/functions/v1/verify-retirement",{
+   method:"POST",
+   headers:{"Content-Type":"application/json","apikey":SUPABASE_ANON_KEY,"Authorization":"Bearer "+session.access_token},
+   body:JSON.stringify({voucher_id:voucherId,decision,comments:comments.trim()||null})
+  });
+  const result=await response.json();
+  if(!response.ok||!result.success)throw new Error(result.error||"Retirement review failed.");
+  setStatus(result.message||"Retirement review recorded.");
+  await loadRecords();
+ }catch(error){setStatus("Retirement review not completed: "+error.message);button.disabled=false;}
+}
+let activeBankImport=null;
+async function edgeCall(name,body,formData){
+ const {data:{session}}=await db.auth.getSession();if(!session?.access_token)throw new Error("Your staff session has expired. Sign in again.");
+ const response=await fetch(SUPABASE_URL+"/functions/v1/"+name,{method:"POST",headers:formData?{"apikey":SUPABASE_ANON_KEY,"Authorization":"Bearer "+session.access_token}:{"Content-Type":"application/json","apikey":SUPABASE_ANON_KEY,"Authorization":"Bearer "+session.access_token},body:formData||JSON.stringify(body||{})});
+ const result=await response.json();if(!response.ok||result.success===false)throw new Error(result.error||result.message||"Request failed.");return result;
+}
+async function saveStatementCurrency(importId,currency,button){
+ button.disabled=true;
+ try{const {error}=await db.from("bank_statement_imports").update({account_currency:currency}).eq("id",importId);if(error)throw error;setStatus("Bank statement currency saved.");await loadBankRecords();}
+ catch(e){setStatus("Could not save statement currency: "+e.message);button.disabled=false;}
+}
+async function loadBankRecords(){
+ const archived=await activeArchiveKeys();
+ const [imports,transactions,budgets,links]=await Promise.all([
+  db.from("bank_statement_imports").select("id,file_name,account_currency,source_format,extraction_status,row_count,imported_at").order("imported_at",{ascending:false}).limit(50),
+  db.from("bank_transactions").select("id,import_id,transaction_date,description,reference,amount,transaction_type,verification_status,reconciliation_status,review_note,matched_payment_id").order("transaction_date",{ascending:false}).limit(200),
+  db.from("budget_allocations").select("id,project_name,budget_category,currency").order("project_name"),
+  db.from("bank_transaction_budget_links").select("bank_transaction_id,budget_allocation_id")
+ ]);
+ if(imports.error)throw imports.error;if(transactions.error)throw transactions.error;if(budgets.error)throw budgets.error;if(links.error)throw links.error;
+ const ir=$("bank-import-rows");ir.replaceChildren();
+ (imports.data||[]).filter(item=>!archived.has("bank_statement:"+item.id)).forEach(item=>{const tr=document.createElement("tr");tr.append(cell(item.file_name));const currencyCell=document.createElement("td");const currencySelect=document.createElement("select");["KES","USD","EUR","GBP","TZS","UGX"].forEach(cur=>currencySelect.add(new Option(cur,cur)));currencySelect.add(new Option("Set currency",""));currencySelect.value=item.account_currency||"";currencyCell.append(currencySelect);const currencySave=document.createElement("button");currencySave.textContent="Save";currencySave.className="secondary";currencySave.addEventListener("click",()=>saveStatementCurrency(item.id,currencySelect.value,currencySave));currencyCell.append(currencySave);tr.append(currencyCell,cell(item.source_format),cell(item.extraction_status),cell(item.row_count),cell(item.imported_at?new Date(item.imported_at).toLocaleString():"—"));const td=document.createElement("td");if(["csv","excel"].includes(item.source_format)&&item.extraction_status!=="verified"){const b=document.createElement("button");b.textContent="Preview / map";b.addEventListener("click",()=>previewBankStatement(item.id));td.append(b);}else td.append(document.createTextNode("No extraction action"));const ab=archiveButton("bank_statement",item.id,"bank statement "+item.file_name);if(ab)td.append(ab);tr.append(td);ir.append(tr);});
+ if(!ir.children.length){const tr=document.createElement("tr");tr.append(cell("No statements uploaded."));ir.append(tr);}
+ const br=$("bank-transaction-rows");br.replaceChildren();
+ (transactions.data||[]).filter(item=>!archived.has("bank_transaction:"+item.id)).forEach(item=>{
+  const importInfo=(imports.data||[]).find(x=>x.id===item.import_id);const tr=document.createElement("tr");tr.append(cell([item.transaction_date,item.description,item.reference].filter(Boolean).join(" · ")),cell(money(item.amount,importInfo?.account_currency||"KES")),cell(item.transaction_type),cell(item.verification_status),cell(item.reconciliation_status));
+  const budgetCell=document.createElement("td");const existingLink=(links.data||[]).find(x=>x.bank_transaction_id===item.id);
+  if(item.transaction_type!=="debit")budgetCell.textContent="Not an expenditure";else if(item.verification_status!=="verified")budgetCell.textContent="Verify transaction first";else if(!importInfo?.account_currency)budgetCell.textContent="Set statement currency first";else{const eligible=(budgets.data||[]).filter(x=>x.currency===importInfo.account_currency);const select=document.createElement("select");select.append(new Option("Choose budget line",""));eligible.forEach(x=>select.add(new Option(x.project_name+" — "+x.budget_category,x.id)));if(existingLink)select.value=existingLink.budget_allocation_id;const save=document.createElement("button");save.textContent=existingLink?"Update line":"Assign line";save.className="secondary";save.addEventListener("click",async()=>{if(!select.value){setStatus("Choose a budget line first.");return;}save.disabled=true;try{const {error}=await db.from("bank_transaction_budget_links").upsert({bank_transaction_id:item.id,budget_allocation_id:select.value,assigned_by:activeUserId},{onConflict:"bank_transaction_id"});if(error)throw error;setStatus("Bank debit assigned to budget line.");await loadRecords();}catch(e){setStatus("Could not assign bank debit: "+e.message);save.disabled=false;}});budgetCell.append(select,save);}
+  const td=document.createElement("td");const note=document.createElement("input");note.placeholder="Review note / reason (min 5 chars)";note.setAttribute("aria-label","Transaction review note");
+  if(item.verification_status==="pending"||item.verification_status==="flagged"){
+   const verify=document.createElement("button");verify.textContent="Verify";verify.addEventListener("click",()=>verifyBankTransaction(item.id,"verified",note.value,verify));
+   const flag=document.createElement("button");flag.textContent="Flag";flag.className="secondary";flag.addEventListener("click",()=>verifyBankTransaction(item.id,"flagged",note.value,flag));td.append(note,verify,flag);
+  }else if(item.reconciliation_status==="unmatched"){
+   if(item.transaction_type==="debit"&&item.verification_status==="verified"){const suggest=document.createElement("button");suggest.textContent="Find payment matches";suggest.addEventListener("click",()=>suggestBankMatches(item.id,td,suggest));td.append(suggest);}
+   const ignore=document.createElement("button");ignore.textContent="Ignore transaction";ignore.className="secondary";ignore.addEventListener("click",()=>manageBankAction(item.id,"transaction_ignored",note.value,ignore));td.append(note,ignore);
+  }else if(item.reconciliation_status==="matched"){td.textContent="Matched to payment "+(item.matched_payment_id||"");const reason=document.createElement("input");reason.placeholder="Reason to reverse match";const reverse=document.createElement("button");reverse.textContent="Reverse match";reverse.className="secondary";reverse.addEventListener("click",()=>manageBankAction(item.id,"match_reversed",reason.value,reverse));td.append(reason,reverse);}
+  else td.textContent="No further action";
+  const ab=archiveButton("bank_transaction",item.id,"bank transaction");if(ab)td.append(ab);
+  tr.append(budgetCell,td);br.append(tr);
+ });
+ if(!br.children.length){const tr=document.createElement("tr"),td=cell("No bank transactions imported.");td.colSpan=7;tr.append(td);br.append(tr);}
+}
+async function previewBankStatement(importId){
+ try{setStatus("Reading statement and preparing column preview…");const r=await edgeCall("preview-bank-statement",{import_id:importId});activeBankImport=importId;
+ $("bank-preview-summary").textContent=r.file_name+" · "+r.total_transaction_rows+" transaction rows · "+r.format;
+ const map=$("bank-column-mapping");map.replaceChildren();
+ const mapping=r.suggested_columns||{};const keys=["date","debit","credit","description","reference"];
+ keys.forEach(key=>{const wrap=document.createElement("div");const label=document.createElement("label");label.textContent=key+" column";const sel=document.createElement("select");sel.id="bank-col-"+key;const none=document.createElement("option");none.value="";none.textContent="Select column";sel.append(none);r.headers.forEach((h,i)=>{const o=document.createElement("option");o.value=String(i);o.textContent=(i+1)+". "+h;sel.append(o);});if(mapping[key]!==null&&mapping[key]!==undefined)sel.value=String(mapping[key]);if(["date","debit","credit"].includes(key))sel.required=true;wrap.append(label,sel);map.append(wrap);});
+ const head=$("bank-preview-head");head.replaceChildren();const hr=document.createElement("tr");r.headers.forEach(h=>hr.append(cell(h)));head.append(hr);
+ const rows=$("bank-preview-rows");rows.replaceChildren();(r.preview_rows||[]).forEach(row=>{const tr=document.createElement("tr");row.forEach(v=>tr.append(cell(v)));rows.append(tr);});
+ $("bank-preview").classList.remove("hidden");$("bank-preview").scrollIntoView({behavior:"smooth",block:"start"});setStatus("Preview ready. Confirm the date, debit and credit columns before importing.");
+ }catch(e){setStatus("Statement preview failed: "+e.message);}
+}
+$("bank-upload-form").addEventListener("submit",async e=>{e.preventDefault();const b=$("bank-upload-button");b.disabled=true;try{const file=$("bank-file").files[0];if(!file)throw new Error("Choose a CSV or Excel statement.");const fd=new FormData();fd.append("file",file);fd.append("account_label",$("bank-account").value.trim());fd.append("account_currency",$("bank-account-currency").value);const r=await edgeCall("upload-bank-statement",null,fd);$("bank-upload-form").reset();await loadBankRecords();setStatus(r.message+" Now preview the statement and map its columns.");}catch(err){setStatus("Statement upload failed: "+err.message);}finally{b.disabled=false;}});
+$("bank-import-button").addEventListener("click",async()=>{const b=$("bank-import-button");b.disabled=true;try{if(!activeBankImport)throw new Error("Preview a statement first.");const columns={};for(const key of ["date","debit","credit","description","reference"]){const v=$("bank-col-"+key).value;if(v===""){if(["date","debit","credit"].includes(key))throw new Error("Select the "+key+" column.");}else columns[key]=Number(v);}const r=await edgeCall("impot-bank-transactions",{import_id:activeBankImport,columns});$("bank-preview").classList.add("hidden");activeBankImport=null;await loadBankRecords();setStatus(r.message+" Imported: "+r.imported_count+". These records still require verification.");}catch(err){setStatus("Transactions not imported: "+err.message);}finally{b.disabled=false;}});
+$("bank-cancel-preview").addEventListener("click",()=>{$("bank-preview").classList.add("hidden");activeBankImport=null;});
+async function verifyBankTransaction(id,decision,note,button){if(note.trim().length<5){setStatus("Enter a review note of at least 5 characters.");return;}button.disabled=true;try{const r=await edgeCall("verify-bank-transaction",{transaction_id:id,decision,note:note.trim()});setStatus(r.message);await loadBankRecords();}catch(e){setStatus("Transaction review failed: "+e.message);button.disabled=false;}}
+async function suggestBankMatches(id,container,button){button.disabled=true;try{const r=await edgeCall("suggest-bank-payment-matches",{transaction_id:id});const box=document.createElement("div");box.className="panel";box.append(document.createTextNode(r.message+" Candidates: "+r.candidate_count));(r.candidates||[]).forEach(candidate=>{const line=document.createElement("div");line.style.marginTop="8px";const label=document.createElement("span");label.textContent="Voucher "+candidate.voucher_id+" · "+money(candidate.amount_paid)+" · "+candidate.payment_date+" · "+(candidate.payment_reference||"No reference")+" · score "+candidate.suggested_match_score;const reason=document.createElement("input");reason.placeholder="Explain why this is a match (min 5 characters)";const confirm=document.createElement("button");confirm.textContent="Confirm match";confirm.addEventListener("click",async()=>{if(reason.value.trim().length<5){setStatus("Enter a match explanation of at least 5 characters.");return;}confirm.disabled=true;try{const result=await edgeCall("confirm-bank-payment-match",{transaction_id:id,payment_id:candidate.payment_id,match_reason:reason.value.trim()});setStatus(result.message);await loadBankRecords();}catch(e){setStatus("Match not confirmed: "+e.message);confirm.disabled=false;}});line.append(label,reason,confirm);box.append(line);});container.append(box);if(!r.candidates?.length)setStatus(r.message);}catch(e){setStatus("Could not find payment matches: "+e.message);button.disabled=false;}}
+async function manageBankAction(id,action,reason,button){if(reason.trim().length<5){setStatus("Enter a reason of at least 5 characters.");return;}button.disabled=true;try{const {data,error}=await db.rpc("manage_bank_reconciliation",{p_transaction_id:id,p_action:action,p_reason:reason.trim()});if(error)throw error;setStatus("Reconciliation action recorded.");await loadBankRecords();}catch(e){setStatus("Reconciliation action failed: "+e.message);button.disabled=false;}}
+
+async function loadSupplierInvoices(){
+ const archived=await activeArchiveKeys();
+ const {data,error}=await db.from("supplier_invoices").select("id,reference,payee_name,payee_email,supplier_invoice_number,invoice_date,amount,currency,description,invoice_file_path,status,review_notes,reviewed_by,reviewed_at,payment_amount,payment_date,payment_method,payment_reference,payment_proof_path,payment_recorded_by,payment_recorded_at,acknowledgement_status,acknowledged_amount,acknowledgement_note,acknowledged_at,created_at,updated_at").order("created_at",{ascending:false}).limit(100);if(error)throw error;
+ const body=$("supplier-invoice-rows");body.replaceChildren();
+ for(const inv of (data||[]).filter(x=>!archived.has("supplier_invoice:"+x.id))){
+  const tr=document.createElement("tr"),action=document.createElement("td");
+  tr.append(cell(inv.reference+" / "+inv.supplier_invoice_number),cell(inv.payee_name+"\n"+inv.payee_email),cell(money(inv.amount,inv.currency)),cell(inv.status.replaceAll("_"," ")),cell(new Date(inv.created_at).toLocaleString()));
+  const open=document.createElement("button");open.type="button";open.className="secondary";open.textContent="View invoice";open.addEventListener("click",async()=>{open.disabled=true;try{const {data:d,error:e}=await db.storage.from("rag-supplier-invoices").createSignedUrl(inv.invoice_file_path,300);if(e)throw e;window.open(d.signedUrl,"_blank","noopener");}catch(e){setStatus("Could not open invoice: "+e.message);}finally{open.disabled=false;}});action.append(open);
+  if(inv.payment_proof_path){const proof=document.createElement("button");proof.type="button";proof.className="secondary";proof.textContent="Payment proof";proof.addEventListener("click",async()=>{try{const {data:d,error:e}=await db.storage.from("rag-supplier-invoices").createSignedUrl(inv.payment_proof_path,300);if(e)throw e;window.open(d.signedUrl,"_blank","noopener");}catch(e){setStatus(e.message);}});action.append(proof);}
+  if(["pending_verification","returned_for_correction"].includes(inv.status)){
+   const note=document.createElement("input");note.placeholder="Review note (required for return/reject)";note.maxLength=1000;action.append(note);
+   for(const decision of ["verified","returned_for_correction","rejected"]){const btn=document.createElement("button");btn.type="button";btn.className=decision==="verified"?"":"secondary";btn.textContent=decision==="verified"?"Verify":decision==="rejected"?"Reject":"Return";btn.addEventListener("click",async()=>{btn.disabled=true;try{if(decision!=="verified"&&note.value.trim().length<5)throw new Error("Enter a review note of at least 5 characters.");const now=new Date().toISOString();const {error:e}=await db.from("supplier_invoices").update({status:decision,review_notes:note.value.trim()||null,reviewed_by:activeUserId,reviewed_at:now,updated_at:now}).eq("id",inv.id);if(e)throw e;const {error:ev}=await db.from("supplier_invoice_events").insert({invoice_id:inv.id,event_type:"invoice_"+decision,actor_type:"staff",actor_id:activeUserId,details:{note:note.value.trim()||null}});if(ev)throw ev;await loadSupplierInvoices();setStatus("Invoice "+inv.reference+" updated.");}catch(e){setStatus(e.message);btn.disabled=false;}});action.append(btn);}
+  }
+  if(["verified","payment_disputed"].includes(inv.status)){
+   const form=document.createElement("form");form.className="grid";form.innerHTML='<label>Amount paid<input name="amount" type="number" min="0.01" step="0.01" value="'+Number(inv.amount)+'" required></label><label>Payment date<input name="date" type="date" value="'+new Date().toISOString().slice(0,10)+'" required></label><label>Payment method<input name="method" maxlength="80" required></label><label>RAG transaction reference<input name="reference" maxlength="160" required></label><label class="wide">Payment proof (PDF/JPG/PNG, max 10 MB)<input name="proof" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required></label><button class="wide" type="submit">Record payment and request acknowledgement</button>';
+   form.addEventListener("submit",async ev=>{ev.preventDefault();const btn=form.querySelector("button");btn.disabled=true;try{const fd=new FormData(form),file=fd.get("proof"),amt=Number(fd.get("amount"));if(!(file instanceof File)||!file.size||file.size>10485760||!["application/pdf","image/jpeg","image/png"].includes(file.type))throw new Error("Attach valid payment proof no larger than 10 MB.");if(!Number.isFinite(amt)||amt<=0)throw new Error("Enter a valid payment amount.");const path="payment-proofs/"+inv.id+"/"+Date.now()+"-"+file.name.replace(/[^a-zA-Z0-9._-]/g,"_");const {error:up}=await db.storage.from("rag-supplier-invoices").upload(path,file,{contentType:file.type,upsert:false});if(up)throw up;const now=new Date().toISOString();const {error:e}=await db.from("supplier_invoices").update({status:"awaiting_payee_acknowledgement",payment_amount:amt,payment_date:fd.get("date"),payment_method:String(fd.get("method")).trim(),payment_reference:String(fd.get("reference")).trim(),payment_proof_path:path,payment_recorded_by:activeUserId,payment_recorded_at:now,acknowledgement_status:null,acknowledged_amount:null,acknowledgement_note:null,acknowledged_at:null,updated_at:now}).eq("id",inv.id);if(e)throw e;const {error:ev}=await db.from("supplier_invoice_events").insert({invoice_id:inv.id,event_type:"rag_payment_recorded",actor_type:"staff",actor_id:activeUserId,details:{amount:amt,date:fd.get("date"),method:fd.get("method"),reference:fd.get("reference"),proof_path:path}});if(ev)throw ev;setStatus("Payment recorded. Payee acknowledgement is now pending.");await loadSupplierInvoices();}catch(e){setStatus("Payment not recorded: "+e.message);btn.disabled=false;}});action.append(form);
+  }
+  if(inv.status==="awaiting_payee_acknowledgement"){const p=document.createElement("p");p.textContent="Awaiting payee confirmation: "+money(inv.payment_amount,inv.currency)+" / "+inv.payment_reference;action.append(p);}
+  if(inv.status==="payment_disputed"){const p=document.createElement("p");p.textContent="Payee reported "+inv.acknowledgement_status+"; received "+money(inv.acknowledged_amount||0,inv.currency)+". "+(inv.acknowledgement_note||"");action.append(p);}
+  if(inv.status==="paid_acknowledged"){const p=document.createElement("p");p.textContent="Receipt acknowledged "+(inv.acknowledged_at?new Date(inv.acknowledged_at).toLocaleString():"");action.append(p);}
+  const ab=archiveButton("supplier_invoice",inv.id,"supplier invoice "+inv.reference);if(ab)action.append(ab);
+  tr.append(action);body.append(tr);
+ }
+ if(!body.children.length){const tr=document.createElement("tr"),td=cell("No supplier invoices have been submitted.");td.colSpan=6;tr.append(td);body.append(tr);}
+}
+function parseBudgetCsv(text){
+ const rows=[];let row=[],field="",quoted=false;
+ for(let i=0;i<text.length;i++){const ch=text[i],next=text[i+1];
+  if(ch==='"'&&quoted&&next==='"'){field+='"';i++;}
+  else if(ch==='"'){quoted=!quoted;}
+  else if(ch===','&&!quoted){row.push(field);field="";}
+  else if((ch==="\n"||ch==="\r")&&!quoted){if(ch==="\r"&&next==="\n")i++;row.push(field);if(row.some(v=>v.trim()!==""))rows.push(row);row=[];field="";}
+  else field+=ch;
+ }
+ row.push(field);if(row.some(v=>v.trim()!==""))rows.push(row);
+ if(quoted)throw new Error("The CSV file has an unclosed quotation mark.");
+ if(!rows.length)throw new Error("The CSV file is empty.");
+ const headers=rows.shift().map(v=>v.trim().toLowerCase());
+ const required=["project_name","budget_category","allocated_amount","currency"];
+ for(const h of required)if(!headers.includes(h))throw new Error("CSV is missing the required column: "+h);
+ return rows.map((values,index)=>{const item={};headers.forEach((h,i)=>item[h]=(values[i]||"").trim());
+  const amount=Number(item.allocated_amount);const currency=(item.currency||"KES").toUpperCase();
+  if(!item.project_name||!item.budget_category||!Number.isFinite(amount)||amount<=0)throw new Error("Invalid project, category or amount on CSV row "+(index+2)+".");
+  if(!["KES","USD","EUR","GBP","TZS","UGX"].includes(currency))throw new Error("Unsupported currency on CSV row "+(index+2)+".");
+  if(item.period_start&&item.period_end&&item.period_end<item.period_start)throw new Error("Period end is before period start on CSV row "+(index+2)+".");
+  const inferredPool=["coordination","contingency"].includes(item.budget_category.toLowerCase());const allocationType=(item.allocation_type|| (inferredPool?"shared_operational_pool":"activity")).toLowerCase();if(!["activity","shared_operational_pool"].includes(allocationType))throw new Error("Invalid allocation_type on CSV row "+(index+2)+".");return {project_name:item.project_name,budget_category:item.budget_category,allocation_type:inferredPool?"shared_operational_pool":allocationType,allocated_amount:amount,currency,period_start:item.period_start||null,period_end:item.period_end||null,notes:item.notes||null,recorded_by:activeUserId};
+ });
+}
+async function loadBudgetRecords(){
+ const [b,p,v,m,links,tx,imports,archived]=await Promise.all([
+  db.from("budget_allocations").select("id,project_name,budget_category,allocation_type,allocated_amount,currency,period_start,period_end,notes,created_at").order("created_at",{ascending:false}).limit(1000),
+  db.from("payments").select("voucher_id,amount_paid,payment_date"),
+  db.from("vouchers").select("id,department,currency"),
+  db.from("budget_monthly_allocations").select("id,budget_allocation_id,allocation_month,allocated_amount,notes,created_at").order("allocation_month",{ascending:false}),
+  db.from("bank_transaction_budget_links").select("bank_transaction_id,budget_allocation_id"),
+  db.from("bank_transactions").select("id,import_id,transaction_date,amount,transaction_type,verification_status"),
+  db.from("bank_statement_imports").select("id,account_currency"),
+  activeArchiveKeys()
+ ]);
+ if(b.error)throw b.error;if(p.error)throw p.error;if(v.error)throw v.error;if(m.error)throw m.error;if(links.error)throw links.error;if(tx.error)throw tx.error;if(imports.error)throw imports.error;
+ const projectByVoucher=new Map((v.data||[]).map(x=>[x.id,{project:x.department||"Unassigned",currency:x.currency||"KES"}]));
+ const paidByProject=new Map();
+ (p.data||[]).forEach(x=>{const project=projectByVoucher.get(x.voucher_id);if(!project)return;const key=project.project+"|"+project.currency;if(!paidByProject.has(key))paidByProject.set(key,[]);paidByProject.get(key).push({amount:Number(x.amount_paid||0),date:x.payment_date});});
+ const budgetById=new Map((b.data||[]).map(x=>[x.id,x]));
+ const txById=new Map((tx.data||[]).map(x=>[x.id,x]));
+ const importById=new Map((imports.data||[]).map(x=>[x.id,x]));
+ const actualByBudget=new Map(),actualByMonth=new Map();
+ (links.data||[]).forEach(link=>{
+  const t=txById.get(link.bank_transaction_id),budget=budgetById.get(link.budget_allocation_id);
+  if(!t||!budget||t.transaction_type!=="debit"||t.verification_status!=="verified"||archived.has("bank_transaction:"+t.id)||archived.has("bank_statement:"+t.import_id))return;
+  if((budget.period_start&&t.transaction_date<budget.period_start)||(budget.period_end&&t.transaction_date>budget.period_end))return;
+  const imp=importById.get(t.import_id);if(!imp||imp.account_currency!==budget.currency)return;
+  actualByBudget.set(budget.id,(actualByBudget.get(budget.id)||0)+Number(t.amount||0));
+  const month=String(t.transaction_date).slice(0,7),key=budget.id+"|"+month;
+  actualByMonth.set(key,(actualByMonth.get(key)||0)+Number(t.amount||0));
+ });
+ const groups=new Map();
+ (b.data||[]).forEach(x=>{const key=[x.project_name,x.currency,x.period_start||"",x.period_end||""].join("|");if(!groups.has(key))groups.set(key,{project:x.project_name,currency:x.currency,start:x.period_start,end:x.period_end,allocated:0,bankActual:0});groups.get(key).allocated+=Number(x.allocated_amount||0);groups.get(key).bankActual+=actualByBudget.get(x.id)||0;});
+ const assignedTransactionIds=new Set((links.data||[]).map(x=>x.bank_transaction_id));
+ const unassignedByCurrency=new Map();
+ (tx.data||[]).forEach(t=>{if(t.transaction_type!=="debit"||t.verification_status!=="verified"||assignedTransactionIds.has(t.id)||archived.has("bank_transaction:"+t.id)||archived.has("bank_statement:"+t.import_id))return;const currency=importById.get(t.import_id)?.account_currency;if(!currency)return;const current=unassignedByCurrency.get(currency)||{count:0,amount:0};current.count++;current.amount+=Number(t.amount||0);unassignedByCurrency.set(currency,current);});
+ const unassignedRows=$("budget-unassigned-bank-rows");unassignedRows.replaceChildren();
+ [...unassignedByCurrency.entries()].sort((a,b)=>a[0].localeCompare(b[0])).forEach(([currency,value])=>{const tr=document.createElement("tr");tr.append(cell(currency),cell(value.count),cell(money(value.amount,currency)));unassignedRows.append(tr);});
+ if(!unassignedRows.children.length){const tr=document.createElement("tr"),td=cell("No unassigned verified bank debits.");td.colSpan=3;tr.append(td);unassignedRows.append(tr);}
+ const summary=$("budget-summary-rows");summary.replaceChildren();
+ [...groups.values()].sort((x,y)=>x.project.localeCompare(y.project)||x.currency.localeCompare(y.currency)).forEach(g=>{
+  const key=g.project+"|"+g.currency;const payments=paidByProject.get(key)||[];
+  const paid=payments.filter(x=>(!g.start||!x.date||x.date>=g.start)&&(!g.end||!x.date||x.date<=g.end)).reduce((sum,x)=>sum+x.amount,0);
+  const period=[g.start,g.end].filter(Boolean).join(" to ")||"All dates";
+  const tr=document.createElement("tr");tr.append(cell(g.project),cell(g.currency),cell(period),cell(money(g.allocated,g.currency)),cell(money(paid,g.currency)),cell(money(g.bankActual,g.currency)),cell(money(g.allocated-g.bankActual,g.currency)));summary.append(tr);
+ });
+ if(!summary.children.length){const tr=document.createElement("tr"),td=cell("No budget allocations have been entered yet.");td.colSpan=7;tr.append(td);summary.append(tr);}
+ const parentSelect=$("monthly-budget-parent");const prior=parentSelect.value;parentSelect.replaceChildren(new Option("Choose an approved budget line",""));
+ (b.data||[]).forEach(x=>{const opt=new Option(x.project_name+" — "+x.budget_category+" ("+money(x.allocated_amount,x.currency)+")",x.id);parentSelect.add(opt);});
+ if(prior&&(b.data||[]).some(x=>x.id===prior))parentSelect.value=prior;
+ const monthlyRows=$("monthly-budget-rows");monthlyRows.replaceChildren();
+ const parentById=new Map((b.data||[]).map(x=>[x.id,x]));
+ (m.data||[]).forEach(x=>{const parent=parentById.get(x.budget_allocation_id);const tr=document.createElement("tr");const month=String(x.allocation_month).slice(0,7);const actual=actualByMonth.get(x.budget_allocation_id+"|"+month)||0;tr.append(cell(parent?parent.project_name+" — "+parent.budget_category:"Budget line unavailable"),cell(month),cell(money(x.allocated_amount,parent?.currency||"KES")),cell(money(actual,parent?.currency||"KES")),cell(x.notes||"—"));monthlyRows.append(tr);});
+ if(!monthlyRows.children.length){const tr=document.createElement("tr"),td=cell("No monthly allocations entered yet.");td.colSpan=5;tr.append(td);monthlyRows.append(tr);}
+ const lines=$("budget-line-rows");lines.replaceChildren();
+ const monthlyTotals=new Map();(m.data||[]).forEach(x=>monthlyTotals.set(x.budget_allocation_id,(monthlyTotals.get(x.budget_allocation_id)||0)+Number(x.allocated_amount||0)));
+ (b.data||[]).forEach(x=>{const tr=document.createElement("tr");const period=[x.period_start,x.period_end].filter(Boolean).join(" to ")||"Not specified";const monthly=monthlyTotals.get(x.id)||0;const actual=actualByBudget.get(x.id)||0;tr.append(cell(x.project_name),cell(x.allocation_type==="shared_operational_pool"?"Shared operational pool":"Direct implementation activity"),cell(x.budget_category),cell(money(x.allocated_amount,x.currency)),cell(money(monthly,x.currency)),cell(money(actual,x.currency)),cell(money(Number(x.allocated_amount)-monthly,x.currency)),cell(period),cell(x.notes||"—"),cell(x.created_at?new Date(x.created_at).toLocaleDateString():"—"));lines.append(tr);});
+ if(!lines.children.length){const tr=document.createElement("tr"),td=cell("No budget lines found.");td.colSpan=10;tr.append(td);lines.append(tr);}
+}
+$("budget-line-form").addEventListener("submit",async e=>{e.preventDefault();const btn=$("budget-save-button");btn.disabled=true;try{
+ const project=$("budget-project").value.trim(),category=$("budget-category").value.trim(),amount=Number($("budget-amount").value),currency=$("budget-currency").value,start=$("budget-start").value||null,end=$("budget-end").value||null;
+ if(!project||!category||!Number.isFinite(amount)||amount<=0)throw new Error("Enter a project, category and positive amount.");
+ if(start&&end&&end<start)throw new Error("The period end cannot be before the start date.");
+ const allocationType=$("budget-type").value;const inferredPool=["coordination","contingency"].includes(category.toLowerCase());const {error}=await db.from("budget_allocations").insert({project_name:project,budget_category:category,allocation_type:inferredPool?"shared_operational_pool":allocationType,allocated_amount:amount,currency,period_start:start,period_end:end,notes:$("budget-notes").value.trim()||null,recorded_by:activeUserId});
+ if(error)throw error;$("budget-line-form").reset();setStatus("Budget line saved.");await loadBudgetRecords();
+ }catch(err){setStatus("Budget line was not saved: "+err.message);}finally{btn.disabled=false;}
+});
+$("monthly-budget-form").addEventListener("submit",async e=>{e.preventDefault();const btn=$("monthly-budget-save-button");btn.disabled=true;try{
+ const parentId=$("monthly-budget-parent").value,month=$("monthly-budget-month").value,amount=Number($("monthly-budget-amount").value);
+ if(!parentId||!month||!Number.isFinite(amount)||amount<=0)throw new Error("Choose an approved budget line, month and positive amount.");
+ const monthDate=month+"-01";
+ const {error}=await db.from("budget_monthly_allocations").insert({budget_allocation_id:parentId,allocation_month:monthDate,allocated_amount:amount,notes:$("monthly-budget-notes").value.trim()||null,recorded_by:activeUserId});
+ if(error)throw error;$("monthly-budget-form").reset();setStatus("Monthly allocation saved.");await loadBudgetRecords();
+ }catch(err){setStatus("Monthly allocation was not saved: "+err.message);}finally{btn.disabled=false;}
+});
+$("budget-template-button").addEventListener("click",()=>{const csv="project_name,budget_category,allocation_type,allocated_amount,currency,period_start,period_end,notes\nExample Project,Coordination,shared_operational_pool,25000,KES,2027-01-01,2027-03-31,Shared pool for airtime stipends administration and miscellaneous\n";const blob=new Blob([csv],{type:"text/csv;charset=utf-8"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="rag-budget-template.csv";a.click();URL.revokeObjectURL(url);});
+$("budget-import-button").addEventListener("click",async()=>{const btn=$("budget-import-button");const file=$("budget-csv-file").files[0];if(!file){setStatus("Choose a CSV budget file first.");return;}if(file.size>5*1024*1024){setStatus("The CSV file must be 5 MB or smaller.");return;}btn.disabled=true;try{
+ const rows=parseBudgetCsv(await file.text());if(!rows.length)throw new Error("The CSV contains no budget lines.");if(rows.length>500)throw new Error("Upload no more than 500 budget lines at a time.");
+ const {error}=await db.from("budget_allocations").insert(rows);if(error)throw error;$("budget-csv-file").value="";setStatus(rows.length+" budget line(s) imported successfully.");await loadBudgetRecords();
+ }catch(err){setStatus("Budget import failed: "+err.message);}finally{btn.disabled=false;}
+});
+async function loadRecords(){
+ setStatus("Loading vouchers and retirement reports…");
+ const archived=await activeArchiveKeys();
+ const [v,r]=await Promise.all([
+  db.from("vouchers").select("id,voucher_number,submitted_by_name,purpose,description,amount,currency,status,created_at").order("created_at",{ascending:false}).limit(100),
+  db.from("retirement_reports").select("id,voucher_id,amount_spent,amount_returned,expenditure_explanation,status,submitted_at").order("submitted_at",{ascending:false}).limit(100)
+ ]);
+ if(v.error)throw v.error;if(r.error)throw r.error;
+ const rows=$("voucher-rows");rows.replaceChildren();approvedVouchers=[];
+ const reviewStatus=activeRole==="coordinator"?"pending_coordinator":"pending_assistant_coordinator";
+ for(const item of (v.data||[]).filter(x=>!archived.has("voucher:"+x.id))){
+  const tr=document.createElement("tr");
+  tr.append(cell(item.voucher_number||item.id),cell(item.submitted_by_name),cell([item.purpose,item.description].filter(Boolean).join(" — ")),cell(money(item.amount,item.currency||"KES")),cell(item.status));
+  const action=document.createElement("td");
+  if(item.status==="approved")approvedVouchers.push(item);
+  if(item.status===reviewStatus){
+   const select=document.createElement("select");select.setAttribute("aria-label","Review decision");
+   ["approved","rejected","returned"].forEach(x=>{const o=document.createElement("option");o.value=x;o.textContent=x[0].toUpperCase()+x.slice(1);select.append(o);});
+   const comments=document.createElement("input");comments.placeholder="Review comments";comments.setAttribute("aria-label","Review comments");
+   const btn=document.createElement("button");btn.textContent="Submit review";
+   btn.addEventListener("click",async()=>{btn.disabled=true;try{
+    if(comments.value.trim().length<5)throw new Error("Please enter review comments of at least 5 characters.");
+    const {data,error}=await db.rpc("review_voucher",{p_voucher_id:item.id,p_decision:select.value,p_comments:comments.value.trim()});
+    if(error)throw error;setStatus("Review recorded for "+(item.voucher_number||item.id)+". "+(data||""));await loadRecords();
+   }catch(e){setStatus("Review not recorded: "+e.message);btn.disabled=false;}});
+   action.append(select,comments,btn);
+  }else{action.textContent=item.status==="approved"?"Available for payment":item.status==="pending_coordinator"||item.status==="pending_assistant_coordinator"?"Awaiting "+(item.status==="pending_coordinator"?"Coordinator":"Assistant Coordinator"):"No action available";}
+  const ab=archiveButton("voucher",item.id,"voucher "+(item.voucher_number||item.id));if(ab)action.append(ab);
+  tr.append(action);rows.append(tr);
+ }
+ if(!rows.children.length){const tr=document.createElement("tr");tr.append(cell("No voucher requests found."));rows.append(tr);}
+ const select=$("payment-voucher");select.replaceChildren();const placeholder=document.createElement("option");placeholder.value="";placeholder.textContent="Select an approved voucher";select.append(placeholder);
+ approvedVouchers.forEach(item=>{const o=document.createElement("option");o.value=item.id;o.textContent=(item.voucher_number||item.id)+" — "+money(item.amount,item.currency||"KES");select.append(o);});
+ const rr=$("retirement-rows");rr.replaceChildren();
+ (r.data||[]).filter(x=>!archived.has("retirement_report:"+x.id)).forEach(item=>{
+  const tr=document.createElement("tr");
+  tr.append(cell(item.voucher_id),cell(money(item.amount_spent)),cell(money(item.amount_returned)),cell(item.expenditure_explanation),cell(item.status),cell(item.submitted_at?new Date(item.submitted_at).toLocaleString():"—"));
+  const action=document.createElement("td");
+  if(["submitted","returned"].includes(item.status)){
+   const comments=document.createElement("input");comments.placeholder="Verification comments (optional)";comments.setAttribute("aria-label","Verification comments");
+   const verify=document.createElement("button");verify.textContent="Verify retirement";
+   verify.addEventListener("click",()=>reviewRetirement(item.voucher_id,"verified",comments.value,verify));
+   const returnBtn=document.createElement("button");returnBtn.textContent="Return for correction";returnBtn.className="secondary";
+   returnBtn.addEventListener("click",()=>reviewRetirement(item.voucher_id,"returned",comments.value,returnBtn));
+   action.append(comments,verify,returnBtn);
+  }else{action.textContent=item.status==="verified"?"Verified":"No action available";}
+  const ab=archiveButton("retirement_report",item.id,"retirement report for voucher "+item.voucher_id);if(ab)action.append(ab);
+  tr.append(action);rr.append(tr);
+ });
+ if(!rr.children.length){const tr=document.createElement("tr");tr.append(cell("No retirement reports found."));rr.append(tr);}
+ await loadBankRecords();await loadSupplierInvoices();await loadArchivedRecords();await loadBudgetRecords();setStatus("Records loaded. Active vouchers and retirement reports, supplier invoices and bank reconciliation records are up to date.");
+}
+$("login-form").addEventListener("submit",async e=>{e.preventDefault();$("login-button").disabled=true;setStatus("Signing in…");try{
+ const {data,error}=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error)throw error;await verifyStaff(data.user);
+ }catch(err){setStatus("Sign-in failed: "+err.message);}finally{$("login-button").disabled=false;}});
+$("refresh-button").addEventListener("click",async()=>{try{await loadRecords();}catch(e){setStatus("Could not refresh: "+e.message);}});
+$("signout-button").addEventListener("click",async()=>{const {error}=await db.auth.signOut();activeRole=null;$("workspace").classList.add("hidden");$("login-card").classList.remove("hidden");setStatus(error?error.message:"Signed out.");});
+$("payment-form").addEventListener("submit",async e=>{e.preventDefault();const button=$("payment-button");button.disabled=true;try{
+ const voucherId=$("payment-voucher").value;if(!voucherId)throw new Error("Select an approved voucher.");
+ const proofFile=$("payment-proof").files[0];if(!proofFile)throw new Error("Attach proof of payment before recording this payment.");
+ const {data:{session}}=await db.auth.getSession();if(!session?.access_token)throw new Error("Your staff session has expired. Sign in again.");
+ const uploadForm=new FormData();uploadForm.append("voucher_id",voucherId);uploadForm.append("document_type","proof_of_payment");uploadForm.append("file",proofFile);
+ const uploadResponse=await fetch(SUPABASE_URL+"/functions/v1/upload-voucher-document",{method:"POST",headers:{"apikey":SUPABASE_ANON_KEY,"Authorization":"Bearer "+session.access_token},body:uploadForm});
+ const uploadResult=await uploadResponse.json();if(!uploadResponse.ok||!uploadResult.success)throw new Error(uploadResult.error||"Proof upload failed.");
+ const proofPath=uploadResult.document?.storage_path;if(!proofPath)throw new Error("Upload completed but no document path was returned.");
+ const {data,error}=await db.rpc("record_voucher_payment",{p_voucher_id:voucherId,p_amount_paid:Number($("payment-amount").value),p_payment_date:$("payment-date").value,p_payment_method:$("payment-method").value,p_reference:$("payment-reference").value.trim(),p_proof_document_path:proofPath});
+ if(error)throw new Error("Proof uploaded, but payment was not recorded: "+error.message+" Document path: "+proofPath);
+ setStatus("Payment and proof recorded. Payment record: "+data);$("payment-form").reset();await loadRecords();
+ }catch(err){setStatus("Payment was not recorded: "+err.message);}finally{button.disabled=false;}});
+(async()=>{const {data:{session}}=await db.auth.getSession();if(session?.user){try{await verifyStaff(session.user);}catch(e){setStatus(e.message);}}})();
+loadDashboard();
+</script></body></html>

@@ -1,0 +1,57 @@
+name: Validate voucher workspace
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, rebuild-secure-voucher-submission]
+jobs:
+  html-and-javascript:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check whitespace errors
+        run: git diff --check origin/main...HEAD
+      - name: Parse inline JavaScript in HTML pages
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          class Scripts(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.inside = False
+                  self.external = False
+                  self.parts = []
+                  self.current = []
+              def handle_starttag(self, tag, attrs):
+                  if tag.lower() == "script":
+                      self.inside = True
+                      self.external = any(k.lower() == "src" for k, _ in attrs)
+                      self.current = []
+              def handle_data(self, data):
+                  if self.inside and not self.external:
+                      self.current.append(data)
+              def handle_endtag(self, tag):
+                  if tag.lower() == "script" and self.inside:
+                      if not self.external:
+                          self.parts.append("".join(self.current))
+                      self.inside = False
+          for filename in ("index.html", "staff.html"):
+              parser = Scripts()
+              parser.feed(Path(filename).read_text(encoding="utf-8"))
+              for i, script in enumerate(parser.parts):
+                  if script.strip():
+                      Path(f"/tmp/{filename}.{i}.js").write_text(script, encoding="utf-8")
+              print(f"{filename}: extracted {len(parser.parts)} inline script block(s)")
+          PY
+          for file in /tmp/index.html.*.js /tmp/staff.html.*.js; do
+            [ -f "$file" ] || continue
+            echo "Checking $file"
+            node --check "$file"
+          done
