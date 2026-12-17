@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>RAG Staff Workspace</title>
+<title>RAG Unified Accountability Portal</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 :root{font-family:Arial,sans-serif;color:#243247;background:#f3f6f5}*{box-sizing:border-box}body{margin:0}
@@ -40,7 +40,7 @@ th{color:#536474;background:#f7f9f8}.actions{min-width:180px}.pill{display:inlin
 <body>
 <header><h1>Representation and Accountability Group</h1><p>Unified financial accountability portal</p></header>
 <main>
-<div class="panel"><strong>RAG Portal</strong><p class="muted">Submit invoices for payment below. Authorised staff can sign in on this same page to review invoices, receipts, approvals, statements and budgets.</p><nav class="public-actions" aria-label="Main actions">
+<div class="panel"><strong>RAG Unified Accountability Portal</strong><p class="muted">Public invoice submission, payment confirmation and the complete authorised staff workspace are available on this one page. Staff sign in below to access invoices, receipts, approvals, statements, budgets, reports, financial documents and the retained voucher tools.</p><nav class="public-actions" aria-label="Main actions">
 
 <a href="#invoice-service">Submit an invoice for payment</a>
 <a href="#tracking-service">Invoice payment confirmation</a>
@@ -99,6 +99,10 @@ th{color:#536474;background:#f7f9f8}.actions{min-width:180px}.pill{display:inlin
 <button type="button" class="tab-button" role="tab" data-tab="bank" aria-selected="false">Statements</button>
 <button type="button" class="tab-button" role="tab" data-tab="budgets" aria-selected="false">Budget</button>
 <button type="button" class="tab-button" role="tab" data-tab="documents" aria-selected="false">Financial documents</button>
+<button type="button" class="tab-button" role="tab" data-tab="issued-invoices" aria-selected="false">RAG-issued invoices</button>
+<button type="button" class="tab-button" role="tab" data-tab="vouchers" aria-selected="false">Legacy voucher approvals</button>
+<button type="button" class="tab-button" role="tab" data-tab="payments" aria-selected="false">Legacy voucher payments</button>
+<button type="button" class="tab-button" role="tab" data-tab="retirements" aria-selected="false">Retirement reports</button>
 </nav>
 <section id="tab-overview" class="panel tab-panel active" role="tabpanel"><h2>Overview</h2>
 <div class="service-card" style="padding:14px"><h3 style="margin:4px 0 10px;color:#173b35">Approval and verification guide</h3>
