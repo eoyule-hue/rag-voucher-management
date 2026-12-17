@@ -124,8 +124,9 @@ th{color:#536474;background:#f7f9f8}.actions{min-width:180px}.pill{display:inlin
 <div id="status" role="status" aria-live="polite">Signed in.</div>
 <nav class="tab-nav" role="tablist" aria-label="Staff workspace sections">
 <button type="button" class="tab-button" role="tab" data-tab="overview" aria-selected="true">Overview</button>
-<button type="button" class="tab-button" role="tab" data-tab="supplier-invoices" aria-selected="false">Invoices & approvals</button>
+<button type="button" class="tab-button" role="tab" data-tab="supplier-invoices" aria-selected="false">Invoices</button>
 <button type="button" class="tab-button" role="tab" data-tab="receipts" aria-selected="false">Receipts</button>
+<button type="button" class="tab-button" role="tab" data-tab="approvals" aria-selected="false">Approvals</button>
 <button type="button" class="tab-button" role="tab" data-tab="bank" aria-selected="false">Statements</button>
 <button type="button" class="tab-button" role="tab" data-tab="budgets" aria-selected="false">Budget</button>
 <button type="button" class="tab-button" role="tab" data-tab="documents" aria-selected="false">Financial documents</button>
@@ -148,6 +149,7 @@ th{color:#536474;background:#f7f9f8}.actions{min-width:180px}.pill{display:inlin
 <div><label for="payment-method">Payment method</label><select id="payment-method" required><option value="">Choose method</option><option>Bank transfer</option><option>Mobile money</option><option>Cash</option><option>Cheque</option><option>Other</option></select></div>
 <div class="wide"><label for="payment-reference">Payment reference</label><input id="payment-reference" maxlength="160" placeholder="Transaction or cheque reference" required></div><div class="wide"><label for="payment-proof">Proof of payment (PDF, JPG or PNG; max 10 MB)</label><input id="payment-proof" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required></div></div>
 <button id="payment-button" type="submit">Record payment</button></form></section>
+<section id="tab-approvals" class="panel tab-panel" role="tabpanel"><h2>Invoice approvals</h2><p class="muted">Invoices awaiting verification or correction appear here. Open the invoice register to review the document and approve, return or reject it.</p><div class="table-wrap"><table><thead><tr><th>Invoice</th><th>Payee</th><th>Amount</th><th>Current stage</th><th>Action</th></tr></thead><tbody id="invoice-approval-rows"><tr><td colspan="5">Loading…</td></tr></tbody></table></div></section>
 <section id="tab-receipts" class="panel tab-panel" role="tabpanel"><h2>Receipts and payment evidence</h2><p class="muted">This register shows payments recorded against incoming invoices, the payment proof retained by RAG, and the payee's confirmation of receipt.</p><div class="table-wrap"><table><thead><tr><th>Invoice / payee</th><th>Amount paid</th><th>Payment date</th><th>Reference</th><th>Recipient confirmation</th><th>Evidence</th></tr></thead><tbody id="financial-receipt-rows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></section>
 <section id="tab-documents" class="panel tab-panel" role="tabpanel"><h2>Financial document vault</h2><p class="muted">Permanent copies of invoices, payment proof, receipts, bank statements and other financial documents are retained here. Access is restricted to authorised RAG staff.</p><div class="table-wrap"><table><thead><tr><th>Document</th><th>Type</th><th>Linked record</th><th>Stored</th><th>Action</th></tr></thead><tbody id="financial-document-rows"><tr><td colspan="5">Loading…</td></tr></tbody></table></div></section>
 <section id="tab-bank" class="panel tab-panel" role="tabpanel"><h2>Bank statements and reconciliation</h2>
@@ -243,6 +245,18 @@ async function loadFinancialDocuments(){
  }
  if(!body.children.length){const tr=document.createElement("tr");tr.append(cell("No financial documents have been indexed yet."));body.append(tr);}
 }
+async function loadInvoiceApprovals(){
+ const {data,error}=await db.from("supplier_invoices").select("id,reference,payee_type,payee_name,amount,currency,status,created_at").in("status",["pending_verification","returned_for_correction"]).order("created_at",{ascending:true}).limit(200);
+ if(error)throw error;
+ const body=$("invoice-approval-rows");body.replaceChildren();
+ for(const inv of (data||[])){
+  const tr=document.createElement("tr");
+  tr.append(cell(inv.reference),cell((inv.payee_type||"other").replaceAll("_"," ")+" · "+inv.payee_name),cell(money(inv.amount,inv.currency)),cell(inv.status.replaceAll("_"," ")));
+  const td=document.createElement("td"),b=document.createElement("button");b.type="button";b.className="secondary";b.textContent="Review invoice";
+  b.addEventListener("click",()=>activateStaffTab("supplier-invoices"));td.append(b);tr.append(td);body.append(tr);
+ }
+ if(!body.children.length){const tr=document.createElement("tr");tr.append(cell("No invoices are awaiting approval or correction."));body.append(tr);}
+}
 async function loadFinancialReceipts(){
  const {data,error}=await db.from("supplier_invoices").select("id,reference,payee_name,amount,currency,payment_amount,payment_date,payment_method,payment_reference,payment_proof_path,payment_receipt_path,acknowledgement_status,acknowledged_amount,acknowledgement_note").not("payment_amount","is",null).order("payment_recorded_at",{ascending:false}).limit(200);
  if(error)throw error;
@@ -257,7 +271,7 @@ async function loadFinancialReceipts(){
  }
  if(!body.children.length){const tr=document.createElement("tr");tr.append(cell("No payments recorded against invoices yet."));body.append(tr);}
 }
-document.querySelectorAll(".tab-button").forEach(button=>button.addEventListener("click",()=>{if(button.dataset.tab==="documents")loadFinancialDocuments().catch(e=>setStatus(e.message));if(button.dataset.tab==="receipts")loadFinancialReceipts().catch(e=>setStatus(e.message));}));
+document.querySelectorAll(".tab-button").forEach(button=>button.addEventListener("click",()=>{if(button.dataset.tab==="documents")loadFinancialDocuments().catch(e=>setStatus(e.message));if(button.dataset.tab==="receipts")loadFinancialReceipts().catch(e=>setStatus(e.message));if(button.dataset.tab==="approvals")loadInvoiceApprovals().catch(e=>setStatus(e.message));}));
 
     function addCards(containerId, data) {
       const container = document.getElementById(containerId);
