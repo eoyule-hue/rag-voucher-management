@@ -40,33 +40,19 @@ th{color:#536474;background:#f7f9f8}.actions{min-width:180px}.pill{display:inlin
 <body>
 <header><h1>Representation and Accountability Group</h1><p>Unified financial accountability portal</p></header>
 <main>
-<div class="panel"><strong>RAG Portal</strong><p class="muted">Submit voucher requests and supplier invoices below. Authorised staff can sign in on this same page to review and manage all records.</p><nav class="public-actions" aria-label="Main actions">
-<a href="#voucher-service">Submit a voucher request</a>
-<a href="#invoice-service">Submit an invoice to RAG</a>
+<div class="panel"><strong>RAG Portal</strong><p class="muted">Submit invoices for payment below. Authorised staff can sign in on this same page to review invoices, receipts, approvals, statements and budgets.</p><nav class="public-actions" aria-label="Main actions">
+
+<a href="#invoice-service">Submit an invoice for payment</a>
 <a href="#tracking-service">Invoice payment confirmation</a>
 <a href="#login-card">Staff sign in</a>
 </nav></div>
     <div class="panel" id="member-services">
-      <details class="service-card" id="voucher-service"><summary>Submit a voucher request</summary><h2 style="margin-top:0">Submit a Voucher Request</h2>
-      <p>Complete this form to submit a request for review. Your voucher will appear in the staff approval workspace.</p>
-      <form id="voucher-submit-form" class="form-grid">
-        <label>Full name<input name="submitted_by_name" maxlength="120" required autocomplete="name"></label>
-        <label>Email address<input name="submitted_by_email" type="email" maxlength="254" required autocomplete="email"></label>
-        <label>Department / project<input name="department" maxlength="120" required></label>
-        <label>Purpose<input name="purpose" maxlength="240" required></label>
-        <label>Amount requested<input name="amount" type="number" min="0.01" step="0.01" required></label>
-        <label>Currency<select name="currency"><option value="KES">KES</option><option value="USD">USD</option><option value="EUR">EUR</option><option value="GBP">GBP</option><option value="TZS">TZS</option><option value="UGX">UGX</option></select></label>
-        <label>Expected expenditure date<input name="expenditure_date" type="date" required></label>
-        <label class="wide">Description / justification<textarea name="description" rows="4" maxlength="3000" required></textarea></label>
-        <div class="wide"><button type="submit">Submit voucher request</button></div>
-      </form>
-      <div id="submit-result" class="notice" role="status" aria-live="polite"></div>
-
-      </details>
-      <details class="service-card" id="invoice-service"><summary>Submit an invoice to RAG</summary>
-      <h2>Submit an Invoice to RAG</h2>
-      <p>Suppliers, consultants, facilitators and other payees enter their details once. RAG automatically creates and stores a numbered PDF invoice for verification and payment processing. No invoice upload is required. Keep the reference and secure access code displayed after submission.</p>
+      
+      <details class="service-card" id="invoice-service"><summary>Submit an invoice for payment</summary>
+      <h2>Submit an Invoice for Payment</h2>
+      <p>Individuals, consultants, facilitators, suppliers, members and organisations seeking payment enter their details here. RAG automatically creates and stores a numbered PDF invoice for verification and payment processing. No invoice upload is required. Keep the reference and secure access code displayed after submission.</p>
       <form id="supplier-invoice-form" class="form-grid">
+        <label>Who is requesting payment?<select name="payee_type" required><option value="individual">Individual</option><option value="consultant">Consultant</option><option value="facilitator">Facilitator / trainer</option><option value="supplier">Supplier</option><option value="organisation">Organisation</option><option value="member_reimbursement">Member reimbursement</option><option value="other">Other</option></select></label>
         <label>Payee / organisation name<input name="payee_name" maxlength="120" required></label>
         <label>Email address<input name="payee_email" type="email" maxlength="254" required></label>
         <label>Phone number (optional)<input name="payee_phone" maxlength="40"></label>
@@ -90,39 +76,7 @@ th{color:#536474;background:#f7f9f8}.actions{min-width:180px}.pill{display:inlin
       <div id="supplier-invoice-acknowledgement"></div>
       </details>
     </div>
-    <details class="service-card" id="public-dashboard"><summary>View financial accountability information</summary>
-    <div id="public-dashboard-status">Loading accountability information...</div>
-
-    <h2>Voucher Accountability</h2>
-    <div class="grid" id="voucher-cards"></div>
-
-    <h2>Payments and Retirements</h2>
-    <div class="grid" id="payment-cards"></div>
-
-    <h2>Bank Reconciliation</h2>
-    <div class="grid" id="bank-cards"></div>
-
-    <h2>Financial Position</h2>
-    <div class="section">
-      <table>
-        <thead>
-          <tr>
-            <th>Currency</th>
-            <th>Funds received</th>
-            <th>Budget allocated</th>
-            <th>Payments recorded</th>
-            <th>Verified expenditure</th>
-            <th>Funds returned</th>
-            <th>Remaining allocated budget</th>
-            <th>Received but not allocated</th>
-          </tr>
-        </thead>
-        <tbody id="financial-table">
-          <tr><td colspan="8">Loading...</td></tr>
-        </tbody>
-      </table>
-    </div>
-    </details>
+    
 <section id="login-card" class="panel">
 <h2>Staff sign in</h2><p class="muted">Access is restricted to the Coordinator and Assistant Coordinator.</p>
 <form id="login-form">
@@ -138,22 +92,21 @@ th{color:#536474;background:#f7f9f8}.actions{min-width:180px}.pill{display:inlin
 <div id="status" role="status" aria-live="polite">Signed in.</div>
 <nav class="tab-nav" role="tablist" aria-label="Staff workspace sections">
 <button type="button" class="tab-button" role="tab" data-tab="overview" aria-selected="true">Overview</button>
-<button type="button" class="tab-button" role="tab" data-tab="vouchers" aria-selected="false">Vouchers</button>
-<button type="button" class="tab-button" role="tab" data-tab="payments" aria-selected="false">Payments</button>
-<button type="button" class="tab-button" role="tab" data-tab="issued-invoices" aria-selected="false">RAG invoices</button>
-<button type="button" class="tab-button" role="tab" data-tab="supplier-invoices" aria-selected="false">Supplier invoices</button>
-<button type="button" class="tab-button" role="tab" data-tab="retirements" aria-selected="false">Retirements</button>
-<button type="button" class="tab-button" role="tab" data-tab="bank" aria-selected="false">Bank reconciliation</button>
-<button type="button" class="tab-button" role="tab" data-tab="budgets" aria-selected="false">Budgets</button>
+<button type="button" class="tab-button" role="tab" data-tab="supplier-invoices" aria-selected="false">Invoices</button>
+<button type="button" class="tab-button" role="tab" data-tab="receipts" aria-selected="false">Receipts</button>
+<button type="button" class="tab-button" role="tab" data-tab="approvals" aria-selected="false">Approvals</button>
+<button type="button" class="tab-button" role="tab" data-tab="bank" aria-selected="false">Statements</button>
+<button type="button" class="tab-button" role="tab" data-tab="budgets" aria-selected="false">Budget</button>
+<button type="button" class="tab-button" role="tab" data-tab="documents" aria-selected="false">Financial documents</button>
 </nav>
 <section id="tab-overview" class="panel tab-panel active" role="tabpanel"><h2>Overview</h2>
 <div class="service-card" style="padding:14px"><h3 style="margin:4px 0 10px;color:#173b35">Approval and verification guide</h3>
-<p><strong>Vouchers:</strong> Submitted → Coordinator review → Assistant Coordinator review → Approved or returned/rejected → Payment recorded with proof.</p>
-<p><strong>Supplier invoices:</strong> Submitted by payee → Staff verification → RAG payment recorded with proof → Payee confirms receipt. A disputed or partial receipt remains open.</p>
-<p><strong>Retirement reports:</strong> Submitted after an advance/payment → Staff checks receipts and amounts → Verified or returned for correction. Spent plus returned must equal the confirmed payment.</p>
-<p><strong>Bank statements:</strong> Uploaded → Columns checked and transactions imported → <strong>each transaction</strong> verified or flagged → Verified debits matched to a voucher payment where applicable and assigned to a budget line. Uploading a statement alone does not mean it is verified.</p>
-<p><strong>Budgets:</strong> Approved budget lines and monthly allocations are recorded for tracking. They do not approve a voucher, invoice or bank transaction.</p>
-<p class="muted">Both the Coordinator and Assistant Coordinator can carry out the review actions currently enabled in their respective queues. The voucher workflow has a two-stage Coordinator-then-Assistant-Coordinator sequence. Bank statement checks are recorded per transaction, not as a separate whole-statement approval.</p></div><p class="muted">Your RAG staff workspace brings all financial accountability activities together. Use the tabs above to review records and complete your assigned actions. Both authorised staff members use this same workspace with their own login.</p><p class="muted">Select <strong>Refresh records</strong> above to update the information across the workspace.</p><details class="service-card" id="archived-records"><summary>Archived records (Coordinator only can restore)</summary><p class="muted">Archived records are hidden from active work lists but remain preserved with their original data and audit history. Restore a record to return it to the active list.</p><div class="table-wrap"><table><thead><tr><th>Record</th><th>Archived</th><th>Reason</th><th>Action</th></tr></thead><tbody id="archived-record-rows"><tr><td colspan="4">Loading…</td></tr></tbody></table></div></details></section>
+<p><strong>Invoices:</strong> Every individual or organisation seeking payment submits one invoice through the same portal. RAG verifies the details and supporting documents before approval.</p>
+<p><strong>Receipts:</strong> When RAG records payment, the platform retains proof of payment and generates a separate PDF receipt. The payee can confirm whether the money was received.</p>
+
+<p><strong>Statements:</strong> Original bank statement files are retained. CSV and Excel statements can also be imported for transaction-by-transaction verification and reconciliation.</p>
+<p><strong>Budget:</strong> Approved budget lines and monthly allocations are tracked against verified bank expenditure.</p>
+<p class="muted">Both the Coordinator and Assistant Coordinator can carry out the review actions currently enabled in their respective queues. Invoice verification and approvals are handled by authorised staff. Bank statement checks are recorded per transaction, not as a separate whole-statement approval.</p></div><p class="muted">Your RAG staff workspace brings all financial accountability activities together. Use the tabs above to review records and complete your assigned actions. Both authorised staff members use this same workspace with their own login.</p><p class="muted">Select <strong>Refresh records</strong> above to update the information across the workspace.</p><details class="service-card" id="archived-records"><summary>Archived records (Coordinator only can restore)</summary><p class="muted">Archived records are hidden from active work lists but remain preserved with their original data and audit history. Restore a record to return it to the active list.</p><div class="table-wrap"><table><thead><tr><th>Record</th><th>Archived</th><th>Reason</th><th>Action</th></tr></thead><tbody id="archived-record-rows"><tr><td colspan="4">Loading…</td></tr></tbody></table></div></details></section>
 <section id="tab-vouchers" class="panel tab-panel" role="tabpanel"><h2>Voucher requests</h2><p class="muted">The database enforces the two-stage review sequence: Coordinator first, then Assistant Coordinator. The status column shows the current stage; only the staff member responsible for that stage can submit the review.</p>
 <div class="table-wrap"><table><thead><tr><th>Voucher</th><th>Submitted by</th><th>Purpose / description</th><th>Amount</th><th>Current approval stage</th><th class="actions">Next approval action</th></tr></thead><tbody id="voucher-rows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></section>
 <section id="tab-payments" class="panel tab-panel" role="tabpanel"><h2>Record a payment</h2><p class="muted">Payment recording is available only for approved vouchers. The database function checks the approved amount.</p>
@@ -164,6 +117,9 @@ th{color:#536474;background:#f7f9f8}.actions{min-width:180px}.pill{display:inlin
 <div><label for="payment-method">Payment method</label><select id="payment-method" required><option value="">Choose method</option><option>Bank transfer</option><option>Mobile money</option><option>Cash</option><option>Cheque</option><option>Other</option></select></div>
 <div class="wide"><label for="payment-reference">Payment reference</label><input id="payment-reference" maxlength="160" placeholder="Transaction or cheque reference" required></div><div class="wide"><label for="payment-proof">Proof of payment (PDF, JPG or PNG; max 10 MB)</label><input id="payment-proof" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required></div></div>
 <button id="payment-button" type="submit">Record payment</button></form></section>
+<section id="tab-approvals" class="panel tab-panel" role="tabpanel"><h2>Invoice approvals</h2><p class="muted">Invoices awaiting verification or correction appear here. Open the invoice register to review the document and approve, return or reject it.</p><div class="table-wrap"><table><thead><tr><th>Invoice</th><th>Payee</th><th>Amount</th><th>Current stage</th><th>Action</th></tr></thead><tbody id="invoice-approval-rows"><tr><td colspan="5">Loading…</td></tr></tbody></table></div></section>
+<section id="tab-receipts" class="panel tab-panel" role="tabpanel"><h2>Receipts and payment evidence</h2><p class="muted">This register shows payments recorded against incoming invoices, the payment proof retained by RAG, and the payee's confirmation of receipt.</p><div class="table-wrap"><table><thead><tr><th>Invoice / payee</th><th>Amount paid</th><th>Payment date</th><th>Reference</th><th>Recipient confirmation</th><th>Evidence</th></tr></thead><tbody id="financial-receipt-rows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></section>
+<section id="tab-documents" class="panel tab-panel" role="tabpanel"><h2>Financial document vault</h2><p class="muted">Permanent copies of invoices, payment proof, receipts, bank statements and other financial documents are retained here. Access is restricted to authorised RAG staff.</p><div class="table-wrap"><table><thead><tr><th>Document</th><th>Type</th><th>Linked record</th><th>Stored</th><th>Action</th></tr></thead><tbody id="financial-document-rows"><tr><td colspan="5">Loading…</td></tr></tbody></table></div></section>
 <section id="tab-bank" class="panel tab-panel" role="tabpanel"><h2>Bank statements and reconciliation</h2>
 <p class="muted">Upload CSV or Excel statements, set the account currency, preview the columns and import the transactions. PDF and image files can be stored, but automated OCR is not enabled. Importing is not approval: every transaction must be individually verified or flagged. Only verified debits can then be matched to a voucher payment or assigned to a budget line. Suggested matches are never automatic.</p>
 <form id="bank-upload-form"><div class="grid"><div><label for="bank-account">Bank account label (optional)</label><input id="bank-account" maxlength="120" placeholder="e.g. RAG Operations"></div><div><label for="bank-account-currency">Bank account currency</label><select id="bank-account-currency" required><option value="KES">KES</option><option value="USD">USD</option><option value="EUR">EUR</option><option value="GBP">GBP</option><option value="TZS">TZS</option><option value="UGX">UGX</option></select></div><div><label for="bank-file">Statement file (CSV, XLS, XLSX; max 20 MB)</label><input id="bank-file" type="file" accept=".csv,.xls,.xlsx,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required></div></div><button id="bank-upload-button" type="submit">Upload statement</button></form>
@@ -226,7 +182,7 @@ th{color:#536474;background:#f7f9f8}.actions{min-width:180px}.pill{display:inlin
 <h3>Issued invoices and payment receipts</h3>
 <div class="table-wrap"><table><thead><tr><th>Invoice</th><th>Customer</th><th>Invoice amount</th><th>Paid</th><th>Balance</th><th>Status</th><th>Documents / actions</th></tr></thead><tbody id="rag-issued-invoice-rows"><tr><td colspan="7">Loading…</td></tr></tbody></table></div>
 </section>
-<section id="tab-supplier-invoices" class="panel tab-panel" role="tabpanel"><h2>Incoming supplier / payee invoices</h2><p class="muted">Invoices submitted to RAG appear here. The Coordinator and Assistant Coordinator can verify them, record RAG payments and review payee acknowledgements or disputes. Payment is made outside this system; recording it here does not initiate a transfer.</p><div class="table-wrap"><table><thead><tr><th>Reference / invoice</th><th>Payee</th><th>Amount</th><th>Current verification / payment stage</th><th>Submitted</th><th>Next action / evidence</th></tr></thead><tbody id="supplier-invoice-rows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></section>
+<section id="tab-supplier-invoices" class="panel tab-panel" role="tabpanel"><h2>Invoices submitted by everyone seeking payment</h2><p class="muted">All payment requests and invoices appear here, regardless of whether the payee is an individual, consultant, facilitator, supplier, member or organisation. The Coordinator and Assistant Coordinator can verify invoices and record payments. Payment is made outside this system; recording it here does not initiate a transfer.</p><div class="table-wrap"><table><thead><tr><th>Reference / invoice</th><th>Payee</th><th>Amount</th><th>Current verification / payment stage</th><th>Submitted</th><th>Next action / evidence</th></tr></thead><tbody id="supplier-invoice-rows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></section>
 <section id="tab-retirements" class="panel tab-panel" role="tabpanel"><h2>Retirement reports</h2><p class="muted">Review submitted retirement reports. Verification is restricted by the server to the Coordinator and Assistant Coordinator. The server checks that expenditure plus returned funds equals the confirmed payment.</p>
 <div class="table-wrap"><table><thead><tr><th>Voucher ID</th><th>Amount spent</th><th>Amount returned</th><th>Explanation</th><th>Current verification status</th><th>Submitted</th><th>Next verification action</th></tr></thead><tbody id="retirement-rows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></section>
 </section></main>
@@ -244,6 +200,46 @@ function activateStaffTab(name){
  document.querySelectorAll(".tab-panel").forEach(panel=>panel.classList.toggle("active",panel.id==="tab-"+name));
 }
 document.querySelectorAll(".tab-button").forEach(button=>button.addEventListener("click",()=>activateStaffTab(button.dataset.tab)));
+async function loadFinancialDocuments(){
+ const {data,error}=await db.from("financial_documents").select("id,document_type,related_table,related_record_id,file_name,storage_path,storage_bucket,mime_type,created_at").order("created_at",{ascending:false}).limit(500);
+ if(error)throw error;
+ const body=$("financial-document-rows");body.replaceChildren();
+ for(const d of (data||[])){
+  const tr=document.createElement("tr");
+  tr.append(cell(d.file_name),cell(d.document_type.replaceAll("_"," ")),cell((d.related_table||"—")+(d.related_record_id?" · "+d.related_record_id.slice(0,8):"")),cell(new Date(d.created_at).toLocaleString()));
+  const td=document.createElement("td"),b=document.createElement("button");b.type="button";b.className="secondary";b.textContent="Open / download";
+  b.addEventListener("click",async()=>{b.disabled=true;const tab=window.open("about:blank","_blank");try{if(!tab)throw new Error("Allow pop-ups for this site and try again.");const {data:signed,error:e}=await db.storage.from(d.storage_bucket).createSignedUrl(d.storage_path,600);if(e)throw e;if(!signed?.signedUrl)throw new Error("Could not create a secure document link.");tab.location.href=signed.signedUrl;}catch(e){if(tab)tab.close();setStatus("Could not open document: "+e.message);}finally{b.disabled=false;}});
+  td.append(b);tr.append(td);body.append(tr);
+ }
+ if(!body.children.length){const tr=document.createElement("tr");tr.append(cell("No financial documents have been indexed yet."));body.append(tr);}
+}
+async function loadInvoiceApprovals(){
+ const {data,error}=await db.from("supplier_invoices").select("id,reference,payee_type,payee_name,amount,currency,status,created_at").in("status",["pending_verification","returned_for_correction"]).order("created_at",{ascending:true}).limit(200);
+ if(error)throw error;
+ const body=$("invoice-approval-rows");body.replaceChildren();
+ for(const inv of (data||[])){
+  const tr=document.createElement("tr");
+  tr.append(cell(inv.reference),cell((inv.payee_type||"other").replaceAll("_"," ")+" · "+inv.payee_name),cell(money(inv.amount,inv.currency)),cell(inv.status.replaceAll("_"," ")));
+  const td=document.createElement("td"),b=document.createElement("button");b.type="button";b.className="secondary";b.textContent="Review invoice";
+  b.addEventListener("click",()=>activateStaffTab("supplier-invoices"));td.append(b);tr.append(td);body.append(tr);
+ }
+ if(!body.children.length){const tr=document.createElement("tr");tr.append(cell("No invoices are awaiting approval or correction."));body.append(tr);}
+}
+async function loadFinancialReceipts(){
+ const {data,error}=await db.from("supplier_invoices").select("id,reference,payee_name,amount,currency,payment_amount,payment_date,payment_method,payment_reference,payment_proof_path,payment_receipt_path,acknowledgement_status,acknowledged_amount,acknowledgement_note").not("payment_amount","is",null).order("payment_recorded_at",{ascending:false}).limit(200);
+ if(error)throw error;
+ const body=$("financial-receipt-rows");body.replaceChildren();
+ for(const inv of (data||[])){
+  const tr=document.createElement("tr");
+  tr.append(cell(inv.reference+" · "+inv.payee_name),cell(money(inv.payment_amount,inv.currency)),cell(inv.payment_date),cell(inv.payment_reference||"—"),cell(inv.acknowledgement_status?inv.acknowledgement_status.replaceAll("_"," "):"Awaiting confirmation"));
+  const td=document.createElement("td");
+  if(inv.payment_receipt_path){const rb=document.createElement("button");rb.type="button";rb.className="secondary";rb.textContent="View receipt PDF";rb.addEventListener("click",async()=>{const tab=window.open("about:blank","_blank");try{if(!tab)throw new Error("Allow pop-ups for this site and try again.");const {data:signed,error:e}=await db.storage.from("rag-financial-records").createSignedUrl(inv.payment_receipt_path,600);if(e)throw e;tab.location.href=signed.signedUrl;}catch(e){if(tab)tab.close();setStatus("Could not open receipt: "+e.message);}});td.append(rb);}
+  if(inv.payment_proof_path){const b=document.createElement("button");b.type="button";b.className="secondary";b.textContent="View payment proof";b.addEventListener("click",async()=>{const tab=window.open("about:blank","_blank");try{if(!tab)throw new Error("Allow pop-ups for this site and try again.");const {data:signed,error:e}=await db.storage.from("rag-supplier-invoices").createSignedUrl(inv.payment_proof_path,600);if(e)throw e;tab.location.href=signed.signedUrl;}catch(e){if(tab)tab.close();setStatus("Could not open payment proof: "+e.message);}});td.append(b);}else td.textContent="No proof uploaded";
+  tr.append(td);body.append(tr);
+ }
+ if(!body.children.length){const tr=document.createElement("tr");tr.append(cell("No payments recorded against invoices yet."));body.append(tr);}
+}
+document.querySelectorAll(".tab-button").forEach(button=>button.addEventListener("click",()=>{if(button.dataset.tab==="documents")loadFinancialDocuments().catch(e=>setStatus(e.message));if(button.dataset.tab==="receipts")loadFinancialReceipts().catch(e=>setStatus(e.message));if(button.dataset.tab==="approvals")loadInvoiceApprovals().catch(e=>setStatus(e.message));}));
 
     function addCards(containerId, data) {
       const container = document.getElementById(containerId);
@@ -608,7 +604,7 @@ async function manageBankAction(id,action,reason,button){if(reason.trim().length
 
 async function loadSupplierInvoices(){
  const archived=await activeArchiveKeys();
- const {data,error}=await db.from("supplier_invoices").select("id,reference,payee_name,payee_email,supplier_invoice_number,invoice_date,amount,currency,description,invoice_file_path,status,review_notes,reviewed_by,reviewed_at,payment_amount,payment_date,payment_method,payment_reference,payment_proof_path,payment_recorded_by,payment_recorded_at,acknowledgement_status,acknowledged_amount,acknowledgement_note,acknowledged_at,created_at,updated_at").order("created_at",{ascending:false}).limit(100);if(error)throw error;
+ const {data,error}=await db.from("supplier_invoices").select("id,reference,payee_type,payee_name,payee_email,supplier_invoice_number,invoice_date,amount,currency,description,invoice_file_path,payment_receipt_path,status,review_notes,reviewed_by,reviewed_at,payment_amount,payment_date,payment_method,payment_reference,payment_proof_path,payment_recorded_by,payment_recorded_at,acknowledgement_status,acknowledged_amount,acknowledgement_note,acknowledged_at,created_at,updated_at").order("created_at",{ascending:false}).limit(100);if(error)throw error;
  const body=$("supplier-invoice-rows");body.replaceChildren();
  for(const inv of (data||[]).filter(x=>!archived.has("supplier_invoice:"+x.id))){
   const tr=document.createElement("tr"),action=document.createElement("td");
@@ -621,7 +617,11 @@ async function loadSupplierInvoices(){
   }
   if(["verified","payment_disputed"].includes(inv.status)){
    const form=document.createElement("form");form.className="grid";form.innerHTML='<label>Amount paid<input name="amount" type="number" min="0.01" step="0.01" value="'+Number(inv.amount)+'" required></label><label>Payment date<input name="date" type="date" value="'+new Date().toISOString().slice(0,10)+'" required></label><label>Payment method<input name="method" maxlength="80" required></label><label>RAG transaction reference<input name="reference" maxlength="160" required></label><label class="wide">Payment proof (PDF/JPG/PNG, max 10 MB)<input name="proof" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required></label><button class="wide" type="submit">Record payment and request acknowledgement</button>';
-   form.addEventListener("submit",async ev=>{ev.preventDefault();const btn=form.querySelector("button");btn.disabled=true;try{const fd=new FormData(form),file=fd.get("proof"),amt=Number(fd.get("amount"));if(!(file instanceof File)||!file.size||file.size>10485760||!["application/pdf","image/jpeg","image/png"].includes(file.type))throw new Error("Attach valid payment proof no larger than 10 MB.");if(!Number.isFinite(amt)||amt<=0)throw new Error("Enter a valid payment amount.");const path="payment-proofs/"+inv.id+"/"+Date.now()+"-"+file.name.replace(/[^a-zA-Z0-9._-]/g,"_");const {error:up}=await db.storage.from("rag-supplier-invoices").upload(path,file,{contentType:file.type,upsert:false});if(up)throw up;const now=new Date().toISOString();const {error:e}=await db.from("supplier_invoices").update({status:"awaiting_payee_acknowledgement",payment_amount:amt,payment_date:fd.get("date"),payment_method:String(fd.get("method")).trim(),payment_reference:String(fd.get("reference")).trim(),payment_proof_path:path,payment_recorded_by:activeUserId,payment_recorded_at:now,acknowledgement_status:null,acknowledged_amount:null,acknowledgement_note:null,acknowledged_at:null,updated_at:now}).eq("id",inv.id);if(e)throw e;const {error:ev}=await db.from("supplier_invoice_events").insert({invoice_id:inv.id,event_type:"rag_payment_recorded",actor_type:"staff",actor_id:activeUserId,details:{amount:amt,date:fd.get("date"),method:fd.get("method"),reference:fd.get("reference"),proof_path:path}});if(ev)throw ev;setStatus("Payment recorded. Payee acknowledgement is now pending.");await loadSupplierInvoices();}catch(e){setStatus("Payment not recorded: "+e.message);btn.disabled=false;}});action.append(form);
+   form.addEventListener("submit",async ev=>{ev.preventDefault();const btn=form.querySelector("button");btn.disabled=true;try{const fd=new FormData(form),file=fd.get("proof"),amt=Number(fd.get("amount"));if(!(file instanceof File)||!file.size||file.size>10485760||!["application/pdf","image/jpeg","image/png"].includes(file.type))throw new Error("Attach valid payment proof no larger than 10 MB.");if(!Number.isFinite(amt)||amt<=0)throw new Error("Enter a valid payment amount.");const path="payment-proofs/"+inv.id+"/"+Date.now()+"-"+file.name.replace(/[^a-zA-Z0-9._-]/g,"_");const {error:up}=await db.storage.from("rag-supplier-invoices").upload(path,file,{contentType:file.type,upsert:false});if(up)throw up;const now=new Date().toISOString();const {error:e}=await db.from("supplier_invoices").update({status:"awaiting_payee_acknowledgement",payment_amount:amt,payment_date:fd.get("date"),payment_method:String(fd.get("method")).trim(),payment_reference:String(fd.get("reference")).trim(),payment_proof_path:path,payment_recorded_by:activeUserId,payment_recorded_at:now,acknowledgement_status:null,acknowledged_amount:null,acknowledgement_note:null,acknowledged_at:null,updated_at:now}).eq("id",inv.id);if(e)throw e;const {error:ev}=await db.from("supplier_invoice_events").insert({invoice_id:inv.id,event_type:"rag_payment_recorded",actor_type:"staff",actor_id:activeUserId,details:{amount:amt,date:fd.get("date"),method:fd.get("method"),reference:fd.get("reference"),proof_path:path}});if(ev)throw ev;
+    const {data:receipt,error:receiptError}=await db.functions.invoke("generate-payment-receipt",{body:{invoice_id:inv.id}});
+    if(receiptError||!receipt?.success){setStatus("Payment recorded and proof retained, but the PDF receipt could not be generated automatically. Please retry from the Receipts tab.");}
+    else{setStatus("Payment recorded. A PDF receipt has been generated and permanently stored. Payee acknowledgement is now pending.");}
+    await loadSupplierInvoices();}catch(e){setStatus("Payment not recorded: "+e.message);btn.disabled=false;}});action.append(form);
   }
   if(inv.status==="awaiting_payee_acknowledgement"){const p=document.createElement("p");p.textContent="Awaiting payee confirmation: "+money(inv.payment_amount,inv.currency)+" / "+inv.payment_reference;action.append(p);}
   if(inv.status==="payment_disputed"){const p=document.createElement("p");p.textContent="Payee reported "+inv.acknowledgement_status+"; received "+money(inv.acknowledged_amount||0,inv.currency)+". "+(inv.acknowledgement_note||"");action.append(p);}
