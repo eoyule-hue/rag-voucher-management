@@ -29,7 +29,7 @@ a.back{display:inline-block;color:#1f665b;margin:4px 0 12px}
 <h2>Financial transparency and accountability</h2>
 <p class="muted">This page contains financial reports that RAG has reviewed and formally published for its members. Only approved summaries and reports are shared here. Confidential invoices, individual receipts, bank statements and internal approval records remain restricted to authorised staff.</p>
 <div id="status" role="status" aria-live="polite">Loading published reports…</div>
-<div id="reports"></div>
+<div id="summaries"></div><div id="reports"></div>
 </section>
 </main>
 <script>
@@ -40,24 +40,66 @@ const statusBox=document.getElementById("status");
 const reportsBox=document.getElementById("reports");
 const labels={financial_summary:"Financial summary",budget_performance:"Budget performance",project_expenditure:"Project expenditure",annual_report:"Annual report",other:"Other"};
 function addText(parent,tag,text,className){const el=document.createElement(tag);el.textContent=text;if(className)el.className=className;parent.append(el);return el;}
+function money(value,currency){return new Intl.NumberFormat("en-KE",{style:"currency",currency:currency||"KES",maximumFractionDigits:2}).format(Number(value||0));}
+function addTable(parent,headers,rows){
+ const table=document.createElement("table");table.style.width="100%";table.style.borderCollapse="collapse";table.style.margin="10px 0 18px";
+ const thead=document.createElement("thead"),hr=document.createElement("tr");
+ headers.forEach(h=>{const th=document.createElement("th");th.textContent=h;th.style.textAlign="left";th.style.padding="8px";th.style.background="#edf2f0";hr.append(th);});thead.append(hr);table.append(thead);
+ const tbody=document.createElement("tbody");
+ rows.forEach(row=>{const tr=document.createElement("tr");row.forEach(v=>{const td=document.createElement("td");td.textContent=String(v??"");td.style.padding="8px";td.style.borderBottom="1px solid #e3e9e6";tr.append(td);});tbody.append(tr);});
+ if(!rows.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=headers.length;td.textContent="No records for this section.";td.style.padding="8px";tr.append(td);tbody.append(tr);}
+ table.append(tbody);parent.append(table);
+}
+async function loadSummaries(){
+ const box=document.getElementById("summaries");
+ const {data,error}=await db.from("member_financial_summaries").select("id,title,period_start,period_end,currency,report_data,published_at").eq("is_published",true).order("published_at",{ascending:false}).limit(50);
+ if(error)throw error;
+ box.replaceChildren();
+ for(const report of (data||[])){
+  const d=report.report_data||{},t=d.totals||{},currency=report.currency||d.currency||"KES";
+  const card=document.createElement("article");card.className="report";
+  addText(card,"h3",report.title);
+  addText(card,"p",report.period_start+" to "+report.period_end+" · "+currency,"meta");
+  addText(card,"h4","Money received");
+  addTable(card,["Source","Project","Date","Amount"],(d.funds_received||[]).map(x=>[x.received_from||"Source not specified",x.project_name,x.received_date,money(x.amount,currency)]));
+  addText(card,"h4","Money in and withdrawals recorded in the bank");
+  addTable(card,["Date","Entry","Amount","Verification"],(d.bank_transactions||[]).map(x=>[x.transaction_date,x.transaction_type==="credit"?"Money in":"Withdrawal",money(x.amount,currency),x.verification_status==="verified"?"Verified":"Pending verification"]));
+  addText(card,"h4","Approved budget and use");
+  const budgetRows=(d.budget_allocations||[]).map(b=>{
+   const links=(d.budget_links||[]).filter(l=>l.budget_allocation_id===b.id);
+   const ids=links.map(l=>l.bank_transaction_id);
+   const spent=(d.bank_transactions||[]).filter(tx=>ids.includes(tx.id)&&tx.transaction_type==="debit"&&tx.verification_status==="verified").reduce((sum,tx)=>sum+Number(tx.amount),0);
+   return [b.budget_category,money(b.allocated_amount,b.currency),money(spent,b.currency),money(Number(b.allocated_amount)-spent,b.currency)];
+  });
+  addTable(card,["Budget line","Approved allocation","Verified spend assigned","Unspent allocation*"],budgetRows);
+  const flags=[];
+  if(Number(t.unverified_credits||0)>0)flags.push(money(t.unverified_credits,currency)+" in credits is pending verification");
+  if(Number(t.unverified_debits||0)>0)flags.push(money(t.unverified_debits,currency)+" in withdrawals is pending verification");
+  if(Number(t.unmatched_transactions||0)>0)flags.push(t.unmatched_transactions+" bank transactions remain unmatched");
+  if(Number(t.unallocated_debits||0)>0)flags.push(t.unallocated_debits+" withdrawals have not been assigned to a budget line");
+  if(flags.length){addText(card,"h4","Items requiring follow-up");addText(card,"p",flags.join("; ")+".","muted");}
+  addText(card,"p","*Unspent allocation is calculated only from verified withdrawals linked to that budget line. It is not a bank balance.","muted");
+  addText(card,"p","Published "+(report.published_at?new Date(report.published_at).toLocaleDateString():""),"meta");
+  box.append(card);
+ }
+ return (data||[]).length;
+}
 async function loadReports(){
  try{
-  const {data,error}=await db.from("member_financial_reports").select("id,title,report_type,reporting_period,summary,file_name,public_storage_path,published_at").eq("is_published",true).order("published_at",{ascending:false}).limit(100);
-  if(error)throw error;
-  reportsBox.replaceChildren();
-  if(!data||!data.length){statusBox.textContent="There are no financial reports published for members at the moment.";return;}
-  statusBox.textContent=data.length+" published report"+(data.length===1?"":"s")+".";
+  const [summaryCount,reportResult]=await Promise.all([loadSummaries(),db.from("member_financial_reports").select("id,title,report_type,reporting_period,summary,public_storage_path,published_at").eq("is_published",true).order("published_at",{ascending:false}).limit(100)]);
+  if(reportResult.error)throw reportResult.error;
+  const data=reportResult.data||[];reportsBox.replaceChildren();
   for(const report of data){
    const card=document.createElement("article");card.className="report";
    addText(card,"h3",report.title);
    addText(card,"p",(labels[report.report_type]||"Financial report")+" · "+report.reporting_period,"meta");
    if(report.summary)addText(card,"p",report.summary,"muted");
    const {data:publicFile}=db.storage.from("rag-member-reports").getPublicUrl(report.public_storage_path);
-   const link=document.createElement("a");link.className="button";link.href=publicFile.publicUrl;link.target="_blank";link.rel="noopener noreferrer";link.textContent="View / download PDF";
-   card.append(link);
-   if(report.published_at)addText(card,"p","Published "+new Date(report.published_at).toLocaleDateString(),"meta");
+   const link=document.createElement("a");link.className="button";link.href=publicFile.publicUrl;link.target="_blank";link.rel="noopener noreferrer";link.textContent="View / download PDF";card.append(link);
    reportsBox.append(card);
   }
+  statusBox.textContent=(summaryCount+data.length)+" published report"+(summaryCount+data.length===1?"":"s")+".";
+  if(summaryCount+data.length===0)statusBox.textContent="There are no financial reports published for members at the moment.";
  }catch(error){statusBox.textContent="Published reports could not be loaded. Please try again later.";}
 }
 loadReports();
