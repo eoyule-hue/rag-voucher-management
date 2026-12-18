@@ -288,8 +288,6 @@ async function loadFinancialDocuments(){
  }
  if(!rows.length){const tr=document.createElement("tr");tr.append(cell("No stored documents found in the platform document folders."));body.append(tr);}
 }
- if(!body.children.length){const tr=document.createElement("tr");tr.append(cell("No financial documents have been indexed yet."));body.append(tr);}
-}
 async function loadInvoiceApprovals(){
  const {data,error}=await db.from("supplier_invoices").select("id,reference,payee_type,payee_name,amount,currency,status,created_at").in("status",["pending_verification","returned_for_correction"]).order("created_at",{ascending:true}).limit(200);
  if(error)throw error;
