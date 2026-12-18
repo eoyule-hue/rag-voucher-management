@@ -63,7 +63,12 @@ async function loadSummaries(){
   addText(card,"h4","Money received");
   addTable(card,["Source","Project","Date","Amount"],(d.funds_received||[]).map(x=>[x.received_from||"Source not specified",x.project_name,x.received_date,money(x.amount,currency)]));
   addText(card,"h4","Money in and withdrawals recorded in the bank");
-  addTable(card,["Date","Entry","Amount","Verification"],(d.bank_transactions||[]).map(x=>[x.transaction_date,x.transaction_type==="credit"?"Money in":"Withdrawal",money(x.amount,currency),x.verification_status==="verified"?"Verified":"Pending verification"]));
+  addTable(card,["Date","Entry","Amount","Budget line / purpose","Verification"],(d.bank_transactions||[]).map(x=>{
+   const link=(d.budget_links||[]).find(l=>l.bank_transaction_id===x.id);
+   const allocation=(d.budget_allocations||[]).find(b=>link&&b.id===link.budget_allocation_id);
+   const purpose=allocation?allocation.budget_category+(link.notes?" — "+link.notes:""):(x.transaction_type==="debit"?"Not yet assigned":"—");
+   return [x.transaction_date,x.transaction_type==="credit"?"Money in":"Withdrawal",money(x.amount,currency),purpose,x.verification_status==="verified"?"Verified":"Pending verification"];
+  }));
   addText(card,"h4","Approved budget and use");
   const budgetRows=(d.budget_allocations||[]).map(b=>{
    const links=(d.budget_links||[]).filter(l=>l.budget_allocation_id===b.id);
