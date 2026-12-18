@@ -48,6 +48,7 @@ th{color:#536474;background:#f7f9f8}.actions{min-width:180px}.pill{display:inlin
 <a href="#invoice-service">Submit an invoice for payment</a>
 <a href="#tracking-service">Invoice payment confirmation</a>
 <a href="#login-card">Staff sign in</a>
+<a href="members-reports.html">Members’ financial reports</a>
 </nav></div>
     <div class="panel" id="member-services">
       
@@ -123,7 +124,24 @@ th{color:#536474;background:#f7f9f8}.actions{min-width:180px}.pill{display:inlin
 <div class="wide"><label for="payment-reference">Payment reference</label><input id="payment-reference" maxlength="160" placeholder="Transaction or cheque reference" required></div><div class="wide"><label for="payment-proof">Proof of payment (PDF, JPG or PNG; max 10 MB)</label><input id="payment-proof" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required></div></div>
 <button id="payment-button" type="submit">Record payment</button></form></section>
 <section id="tab-approvals" class="panel tab-panel" role="tabpanel"><h2>Invoice approvals</h2><p><button type="button" class="secondary" id="export-approvals-pdf">Export approval report (PDF)</button></p><p class="muted">Invoices awaiting verification or correction appear here. Open the invoice register to review the document and approve, return or reject it.</p><div class="table-wrap"><table><thead><tr><th>Invoice</th><th>Payee</th><th>Amount</th><th>Current stage</th><th>Action</th></tr></thead><tbody id="invoice-approval-rows"><tr><td colspan="5">Loading…</td></tr></tbody></table></div></section>
-<section id="tab-reports" class="panel tab-panel" role="tabpanel"><h2>Financial reports</h2><p class="muted">Generate and permanently store the latest approval and budget reports. Each report is saved in Financial Documents and can be opened or downloaded again later.</p><div class="service-card"><h3>Invoice approval and verification</h3><p class="muted">Includes submitted invoices, review decisions, notes, payment records, payee acknowledgements and recorded activity history.</p><button type="button" id="export-approval-report-pdf">Generate approval report (PDF)</button></div><div class="service-card"><h3>Approved budget and allocations</h3><p class="muted">Includes budget lines, monthly allocations and verified bank debits linked to each budget line.</p><button type="button" id="export-budget-report-pdf">Generate budget report (PDF)</button></div><p><button type="button" class="secondary" id="open-financial-documents">View saved reports and documents</button></p></section>
+<section id="tab-reports" class="panel tab-panel" role="tabpanel"><h2>Financial reports</h2><p class="muted">Generate and permanently store the latest approval and budget reports. Each report is saved in Financial Documents and can be opened or downloaded again later.</p><div class="service-card"><h3>Invoice approval and verification</h3><p class="muted">Includes submitted invoices, review decisions, notes, payment records, payee acknowledgements and recorded activity history.</p><button type="button" id="export-approval-report-pdf">Generate approval report (PDF)</button></div><div class="service-card"><h3>Approved budget and allocations</h3><p class="muted">Includes budget lines, monthly allocations and verified bank debits linked to each budget line.</p><button type="button" id="export-budget-report-pdf">Generate budget report (PDF)</button></div><p><button type="button" class="secondary" id="open-financial-documents">View saved reports and documents</button></p>
+<div class="service-card" id="member-report-publishing">
+<h3>Publish a report for members</h3>
+<p class="muted">Upload a reviewed, member-safe PDF summary. Do not publish bank statements, supplier invoices, individual payment receipts, personal details, internal approval notes or confidential supporting documents. Uploaded reports remain drafts until a staff member publishes them.</p>
+<form id="member-report-form">
+<div class="grid">
+<div><label for="member-report-title">Report title</label><input id="member-report-title" maxlength="180" required placeholder="e.g. RAG Financial Summary"></div>
+<div><label for="member-report-type">Report category</label><select id="member-report-type" required><option value="financial_summary">Financial summary</option><option value="budget_performance">Budget performance</option><option value="project_expenditure">Project expenditure</option><option value="annual_report">Annual report</option><option value="other">Other</option></select></div>
+<div><label for="member-report-period">Reporting period</label><input id="member-report-period" maxlength="100" required placeholder="e.g. October–December 2026"></div>
+<div class="wide"><label for="member-report-summary">Short description for members (optional)</label><textarea id="member-report-summary" maxlength="2000" placeholder="Briefly explain what the report covers."></textarea></div>
+<div class="wide"><label for="member-report-file">Reviewed PDF report (max 10 MB)</label><input id="member-report-file" type="file" accept="application/pdf,.pdf" required></div>
+</div>
+<button id="member-report-upload-button" type="submit">Upload as draft</button>
+</form>
+<div id="member-report-status" class="muted" role="status" aria-live="polite"></div>
+<h3>Member report publication queue</h3>
+<div class="table-wrap"><table><thead><tr><th>Report</th><th>Period</th><th>Status</th><th>Action</th></tr></thead><tbody id="member-report-admin-rows"><tr><td colspan="4">Loading…</td></tr></tbody></table></div>
+</div></section>
 <section id="tab-receipts" class="panel tab-panel" role="tabpanel"><h2>Receipts and payment evidence</h2><p class="muted">This register shows payments recorded against incoming invoices, the payment proof retained by RAG, and the payee's confirmation of receipt.</p><div class="table-wrap"><table><thead><tr><th>Invoice / payee</th><th>Amount paid</th><th>Payment date</th><th>Reference</th><th>Recipient confirmation</th><th>Evidence</th></tr></thead><tbody id="financial-receipt-rows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></section>
 <section id="tab-documents" class="panel tab-panel" role="tabpanel"><h2>Financial document vault</h2><p class="muted">Permanent copies of invoices, payment proof, receipts, bank statements and other financial documents are retained here. Access is restricted to authorised RAG staff.</p><div class="table-wrap"><table><thead><tr><th>Document</th><th>Type</th><th>Linked record</th><th>Stored</th><th>Action</th></tr></thead><tbody id="financial-document-rows"><tr><td colspan="5">Loading…</td></tr></tbody></table></div></section>
 <section id="tab-bank" class="panel tab-panel" role="tabpanel"><h2>Bank statements and reconciliation</h2>
@@ -888,4 +906,65 @@ $("payment-form").addEventListener("submit",async e=>{e.preventDefault();const b
  }catch(err){setStatus("Payment was not recorded: "+err.message);}finally{button.disabled=false;}});
 (async()=>{const {data:{session}}=await db.auth.getSession();if(session?.user){try{await verifyStaff(session.user);}catch(e){showLoginFeedback("Your saved session could not open the staff workspace: "+e.message);}}})();
 loadDashboard();
+
+async function loadMemberReportAdmin(){
+ const body=$("member-report-admin-rows"); if(!body)return;
+ body.replaceChildren();
+ const {data,error}=await db.from("member_financial_reports").select("id,title,reporting_period,is_published,created_at").order("created_at",{ascending:false}).limit(100);
+ if(error)throw error;
+ for(const report of (data||[])){
+  const tr=document.createElement("tr");
+  const title=document.createElement("td");title.textContent=report.title;
+  const period=document.createElement("td");period.textContent=report.reporting_period;
+  const status=document.createElement("td");status.textContent=report.is_published?"Published":"Draft";
+  const action=document.createElement("td");
+  const toggle=document.createElement("button");toggle.type="button";toggle.className="secondary";toggle.textContent=report.is_published?"Unpublish":"Publish";
+  toggle.addEventListener("click",async()=>{
+   toggle.disabled=true;
+   try{
+    const changes=report.is_published?{is_published:false,published_by:null,published_at:null}:{is_published:true,published_by:activeUserId,published_at:new Date().toISOString()};
+    const {error:updateError}=await db.from("member_financial_reports").update(changes).eq("id",report.id);
+    if(updateError)throw updateError;
+    $("member-report-status").textContent=report.is_published?"Report unpublished.":"Report published and now visible to members.";
+    await loadMemberReportAdmin();
+   }catch(e){$("member-report-status").textContent="Could not update publication status: "+e.message;toggle.disabled=false;}
+  });
+  action.append(toggle);tr.append(title,period,status,action);body.append(tr);
+ }
+ if(!body.children.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=4;td.textContent="No member reports have been uploaded.";tr.append(td);body.append(tr);}
+}
+const memberReportForm=$("member-report-form");
+if(memberReportForm)memberReportForm.addEventListener("submit",async event=>{
+ event.preventDefault();
+ const button=$("member-report-upload-button"),status=$("member-report-status"),file=$("member-report-file").files[0];
+ if(!file)return;
+ if(file.type!=="application/pdf"&&!file.name.toLowerCase().endsWith(".pdf")){status.textContent="Please select a PDF file.";return;}
+ if(file.size>10*1024*1024){status.textContent="The PDF must be 10 MB or smaller.";return;}
+ button.disabled=true;status.textContent="Uploading report as a private draft record…";
+ let storagePath=null;
+ try{
+  const {data:sessionData}=await db.auth.getSession();
+  if(!sessionData?.session)throw new Error("Your staff session has expired. Sign in again.");
+  storagePath=Date.now()+"-"+crypto.randomUUID()+".pdf";
+  const {error:uploadError}=await db.storage.from("rag-member-reports").upload(storagePath,file,{contentType:"application/pdf",upsert:false});
+  if(uploadError)throw uploadError;
+  const {error:insertError}=await db.from("member_financial_reports").insert({
+   title:$("member-report-title").value.trim(),
+   report_type:$("member-report-type").value,
+   reporting_period:$("member-report-period").value.trim(),
+   summary:$("member-report-summary").value.trim()||null,
+   file_name:file.name,
+   storage_path:storagePath,
+   mime_type:"application/pdf",
+   is_published:false,
+   created_by:sessionData.session.user.id
+  });
+  if(insertError)throw insertError;
+  memberReportForm.reset();status.textContent="Report uploaded as a draft. Review it, then select Publish to make it visible to members.";
+  await loadMemberReportAdmin();
+ }catch(e){
+  if(storagePath){try{await db.storage.from("rag-member-reports").remove([storagePath]);}catch(_){}}
+  status.textContent="Could not upload report: "+e.message;
+ }finally{button.disabled=false;}
+});
 </script></body></html>
