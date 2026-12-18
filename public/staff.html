@@ -570,6 +570,7 @@ async function verifyStaff(user){
  $("login-card").classList.add("hidden");$("member-services").classList.add("hidden");$("portal-intro").classList.add("hidden");$("workspace").classList.remove("hidden");
  showLoginFeedback("");$("workspace").scrollIntoView({behavior:"instant",block:"start"});
  try{await loadRecords();}catch(error){setStatus("You are signed in, but some records could not load: "+error.message);}
+ try{await loadMemberReportAdmin();}catch(error){$("member-report-status").textContent="Could not load member report queue: "+error.message;}
 }
 async function reviewRetirement(voucherId,decision,comments,button){
  button.disabled=true;
