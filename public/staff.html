@@ -910,7 +910,7 @@ loadDashboard();
 async function loadMemberReportAdmin(){
  const body=$("member-report-admin-rows"); if(!body)return;
  body.replaceChildren();
- const {data,error}=await db.from("member_financial_reports").select("id,title,reporting_period,is_published,created_at").order("created_at",{ascending:false}).limit(100);
+ const {data,error}=await db.from("member_financial_reports").select("id,title,reporting_period,is_published,storage_path,public_storage_path,created_at").order("created_at",{ascending:false}).limit(100);
  if(error)throw error;
  for(const report of (data||[])){
   const tr=document.createElement("tr");
@@ -922,10 +922,23 @@ async function loadMemberReportAdmin(){
   toggle.addEventListener("click",async()=>{
    toggle.disabled=true;
    try{
-    const changes=report.is_published?{is_published:false,published_by:null,published_at:null}:{is_published:true,published_by:activeUserId,published_at:new Date().toISOString()};
-    const {error:updateError}=await db.from("member_financial_reports").update(changes).eq("id",report.id);
-    if(updateError)throw updateError;
-    $("member-report-status").textContent=report.is_published?"Report unpublished.":"Report published and now visible to members.";
+    if(report.is_published){
+     const {error:removeError}=await db.storage.from("rag-member-reports").remove([report.public_storage_path]);
+     if(removeError)throw removeError;
+     const {error:updateError}=await db.from("member_financial_reports").update({is_published:false,published_by:null,published_at:null,public_storage_path:null}).eq("id",report.id);
+     if(updateError)throw updateError;
+     $("member-report-status").textContent="Report unpublished. It is no longer visible to members.";
+    }else{
+     const {data:fileData,error:downloadError}=await db.storage.from("rag-member-report-drafts").download(report.storage_path);
+     if(downloadError)throw downloadError;
+     const publicPath=report.id+".pdf";
+     const {error:uploadError}=await db.storage.from("rag-member-reports").upload(publicPath,fileData,{contentType:"application/pdf",upsert:true});
+     if(uploadError)throw uploadError;
+     const {data:sessionData}=await db.auth.getSession();
+     const {error:updateError}=await db.from("member_financial_reports").update({is_published:true,published_by:sessionData.session.user.id,published_at:new Date().toISOString(),public_storage_path:publicPath}).eq("id",report.id);
+     if(updateError){await db.storage.from("rag-member-reports").remove([publicPath]);throw updateError;}
+     $("member-report-status").textContent="Report published and now visible to members.";
+    }
     await loadMemberReportAdmin();
    }catch(e){$("member-report-status").textContent="Could not update publication status: "+e.message;toggle.disabled=false;}
   });
@@ -946,7 +959,7 @@ if(memberReportForm)memberReportForm.addEventListener("submit",async event=>{
   const {data:sessionData}=await db.auth.getSession();
   if(!sessionData?.session)throw new Error("Your staff session has expired. Sign in again.");
   storagePath=Date.now()+"-"+crypto.randomUUID()+".pdf";
-  const {error:uploadError}=await db.storage.from("rag-member-reports").upload(storagePath,file,{contentType:"application/pdf",upsert:false});
+  const {error:uploadError}=await db.storage.from("rag-member-report-drafts").upload(storagePath,file,{contentType:"application/pdf",upsert:false});
   if(uploadError)throw uploadError;
   const {error:insertError}=await db.from("member_financial_reports").insert({
    title:$("member-report-title").value.trim(),
@@ -963,7 +976,7 @@ if(memberReportForm)memberReportForm.addEventListener("submit",async event=>{
   memberReportForm.reset();status.textContent="Report uploaded as a draft. Review it, then select Publish to make it visible to members.";
   await loadMemberReportAdmin();
  }catch(e){
-  if(storagePath){try{await db.storage.from("rag-member-reports").remove([storagePath]);}catch(_){}}
+  if(storagePath){try{await db.storage.from("rag-member-report-drafts").remove([storagePath]);}catch(_){}}
   status.textContent="Could not upload report: "+e.message;
  }finally{button.disabled=false;}
 });
