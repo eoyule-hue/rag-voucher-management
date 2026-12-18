@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Members’ Financial Reports | RAG</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{font-family:Arial,sans-serif;color:#243247;background:#f3f6f5}*{box-sizing:border-box}
+body{margin:0}header{background:#173b35;color:#fff;padding:22px 18px}
+header h1{margin:0 0 6px;font-size:23px}header p{margin:0;color:#e0e9e6}
+main{max-width:960px;margin:24px auto;padding:0 14px}
+.panel{background:#fff;padding:20px;border-radius:11px;margin:14px 0;box-shadow:0 2px 8px #173b3510}
+h2{font-size:19px;color:#173b35;margin:0 0 10px}
+.muted{color:#687786;font-size:13px;line-height:1.5}
+.report{border:1px solid #dce5e1;border-radius:10px;padding:16px;margin:12px 0}
+.report h3{margin:0 0 7px;color:#173b35;font-size:17px}
+.meta{font-size:13px;color:#687786;margin:0 0 9px}
+a.button{display:inline-block;background:#173b35;color:white;text-decoration:none;padding:10px 14px;border-radius:7px;font-weight:bold}
+a.back{display:inline-block;color:#1f665b;margin:4px 0 12px}
+#status{padding:12px;background:#edf2f0;border-radius:8px;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<header><h1>Representation and Accountability Group</h1><p>Members’ Financial Reports</p></header>
+<main>
+<a class="back" href="staff.html">← Back to RAG portal</a>
+<section class="panel">
+<h2>Financial transparency and accountability</h2>
+<p class="muted">This page contains financial reports that RAG has reviewed and formally published for its members. Only approved summaries and reports are shared here. Confidential invoices, individual receipts, bank statements and internal approval records remain restricted to authorised staff.</p>
+<div id="status" role="status" aria-live="polite">Loading published reports…</div>
+<div id="reports"></div>
+</section>
+</main>
+<script>
+const SUPABASE_URL="https://fnaodttsairhslxxulpy.supabase.co";
+const SUPABASE_ANON_KEY="sb_publishable_VVghUc5IhW8XnPD8qk3fvA_V5hsyLDl";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+const statusBox=document.getElementById("status");
+const reportsBox=document.getElementById("reports");
+const labels={financial_summary:"Financial summary",budget_performance:"Budget performance",project_expenditure:"Project expenditure",annual_report:"Annual report",other:"Other"};
+function addText(parent,tag,text,className){const el=document.createElement(tag);el.textContent=text;if(className)el.className=className;parent.append(el);return el;}
+async function loadReports(){
+ try{
+  const {data,error}=await db.from("member_financial_reports").select("id,title,report_type,reporting_period,summary,file_name,storage_path,published_at").eq("is_published",true).order("published_at",{ascending:false}).limit(100);
+  if(error)throw error;
+  reportsBox.replaceChildren();
+  if(!data||!data.length){statusBox.textContent="There are no financial reports published for members at the moment.";return;}
+  statusBox.textContent=data.length+" published report"+(data.length===1?"":"s")+".";
+  for(const report of data){
+   const card=document.createElement("article");card.className="report";
+   addText(card,"h3",report.title);
+   addText(card,"p",(labels[report.report_type]||"Financial report")+" · "+report.reporting_period,"meta");
+   if(report.summary)addText(card,"p",report.summary,"muted");
+   const {data:publicFile}=db.storage.from("rag-member-reports").getPublicUrl(report.storage_path);
+   const link=document.createElement("a");link.className="button";link.href=publicFile.publicUrl;link.target="_blank";link.rel="noopener noreferrer";link.textContent="View / download PDF";
+   card.append(link);
+   if(report.published_at)addText(card,"p","Published "+new Date(report.published_at).toLocaleDateString(),"meta");
+   reportsBox.append(card);
+  }
+ }catch(error){statusBox.textContent="Published reports could not be loaded. Please try again later.";}
+}
+loadReports();
+</script>
+</body>
+</html>
