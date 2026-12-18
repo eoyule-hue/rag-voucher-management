@@ -42,7 +42,7 @@ const labels={financial_summary:"Financial summary",budget_performance:"Budget p
 function addText(parent,tag,text,className){const el=document.createElement(tag);el.textContent=text;if(className)el.className=className;parent.append(el);return el;}
 async function loadReports(){
  try{
-  const {data,error}=await db.from("member_financial_reports").select("id,title,report_type,reporting_period,summary,file_name,storage_path,published_at").eq("is_published",true).order("published_at",{ascending:false}).limit(100);
+  const {data,error}=await db.from("member_financial_reports").select("id,title,report_type,reporting_period,summary,file_name,public_storage_path,published_at").eq("is_published",true).order("published_at",{ascending:false}).limit(100);
   if(error)throw error;
   reportsBox.replaceChildren();
   if(!data||!data.length){statusBox.textContent="There are no financial reports published for members at the moment.";return;}
@@ -52,7 +52,7 @@ async function loadReports(){
    addText(card,"h3",report.title);
    addText(card,"p",(labels[report.report_type]||"Financial report")+" · "+report.reporting_period,"meta");
    if(report.summary)addText(card,"p",report.summary,"muted");
-   const {data:publicFile}=db.storage.from("rag-member-reports").getPublicUrl(report.storage_path);
+   const {data:publicFile}=db.storage.from("rag-member-reports").getPublicUrl(report.public_storage_path);
    const link=document.createElement("a");link.className="button";link.href=publicFile.publicUrl;link.target="_blank";link.rel="noopener noreferrer";link.textContent="View / download PDF";
    card.append(link);
    if(report.published_at)addText(card,"p","Published "+new Date(report.published_at).toLocaleDateString(),"meta");
