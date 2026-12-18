@@ -256,16 +256,38 @@ $("export-approval-report-pdf").addEventListener("click",()=>exportFinancialRepo
 $("export-budget-report-pdf").addEventListener("click",()=>exportFinancialReport("budget","export-budget-report-pdf"));
 $("open-financial-documents").addEventListener("click",()=>{activateStaffTab("documents");loadFinancialDocuments().catch(e=>setStatus("Could not load documents: "+e.message));});
 async function loadFinancialDocuments(){
- const {data,error}=await db.from("financial_documents").select("id,document_type,related_table,related_record_id,file_name,storage_path,storage_bucket,mime_type,created_at").order("created_at",{ascending:false}).limit(500);
- if(error)throw error;
+ const {data:indexed,error:indexError}=await db.from("financial_documents").select("id,document_type,related_table,related_record_id,file_name,storage_path,storage_bucket,mime_type,created_at").order("created_at",{ascending:false}).limit(1000);
+ if(indexError)throw indexError;
+ const indexedByPath=new Map((indexed||[]).map(d=>[d.storage_bucket+":"+d.storage_path,d]));
+ const buckets=["rag-supplier-invoices","rag-financial-records","rag-voucher-documents","rag-member-report-drafts","rag-member-reports"];
+ const files=[];
+ async function walk(bucket,path=""){
+  const {data,error}=await db.storage.from(bucket).list(path,{limit:1000,sortBy:{column:"created_at",order:"desc"}});
+  if(error)throw new Error("Could not list "+bucket+(path?"/"+path:"")+": "+error.message);
+  for(const item of (data||[])){
+   const fullPath=path?path+"/"+item.name:item.name;
+   if(item.id===null||!item.metadata){await walk(bucket,fullPath);continue;}
+   files.push({bucket,path:fullPath,item});
+  }
+ }
+ for(const bucket of buckets)await walk(bucket);
  const body=$("financial-document-rows");body.replaceChildren();
- for(const d of (data||[])){
+ const rows=files.map(f=>{
+  const d=indexedByPath.get(f.bucket+":"+f.path);
+  const name=d?.file_name||f.path.split("/").pop();
+  let type=d?.document_type?.replaceAll("_"," ");
+  if(!type){const p=f.path.toLowerCase();type=p.includes("payment-proofs/")?"payment proof":p.includes("receipts/")?"payment receipt":p.includes("invoices/")?"invoice":p.includes("bank-statements/")?"bank statement":f.bucket==="rag-member-report-drafts"?"member report draft":f.bucket==="rag-member-reports"?"published member report":f.bucket==="rag-financial-records"?"generated financial document":"financial document";}
+  return {bucket:f.bucket,path:f.path,name,type,linked:d?.related_table?(d.related_table+(d.related_record_id?" · "+d.related_record_id.slice(0,8):"")):"—",created:d?.created_at||f.item.created_at||f.item.updated_at||null};
+ }).sort((a,b)=>new Date(b.created||0)-new Date(a.created||0));
+ for(const d of rows){
   const tr=document.createElement("tr");
-  tr.append(cell(d.file_name),cell(d.document_type.replaceAll("_"," ")),cell((d.related_table||"—")+(d.related_record_id?" · "+d.related_record_id.slice(0,8):"")),cell(new Date(d.created_at).toLocaleString()));
+  tr.append(cell(d.name),cell(d.type),cell(d.linked),cell(d.created?new Date(d.created).toLocaleString():"—"));
   const td=document.createElement("td"),b=document.createElement("button");b.type="button";b.className="secondary";b.textContent="Open / download";
-  b.addEventListener("click",async()=>{b.disabled=true;const tab=window.open("about:blank","_blank");try{if(!tab)throw new Error("Allow pop-ups for this site and try again.");const {data:signed,error:e}=await db.storage.from(d.storage_bucket).createSignedUrl(d.storage_path,600);if(e)throw e;if(!signed?.signedUrl)throw new Error("Could not create a secure document link.");tab.location.href=signed.signedUrl;}catch(e){if(tab)tab.close();setStatus("Could not open document: "+e.message);}finally{b.disabled=false;}});
+  b.addEventListener("click",async()=>{b.disabled=true;const tab=window.open("about:blank","_blank");try{if(!tab)throw new Error("Allow pop-ups for this site and try again.");const {data:signed,error:e}=await db.storage.from(d.bucket).createSignedUrl(d.path,600);if(e)throw e;if(!signed?.signedUrl)throw new Error("Could not create a secure document link.");tab.location.href=signed.signedUrl;}catch(e){if(tab)tab.close();setStatus("Could not open document: "+e.message);}finally{b.disabled=false;}});
   td.append(b);tr.append(td);body.append(tr);
  }
+ if(!rows.length){const tr=document.createElement("tr");tr.append(cell("No stored documents found in the platform document folders."));body.append(tr);}
+}
  if(!body.children.length){const tr=document.createElement("tr");tr.append(cell("No financial documents have been indexed yet."));body.append(tr);}
 }
 async function loadInvoiceApprovals(){
