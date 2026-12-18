@@ -69,16 +69,16 @@ async function loadSummaries(){
    const links=(d.budget_links||[]).filter(l=>l.budget_allocation_id===b.id);
    const ids=links.map(l=>l.bank_transaction_id);
    const spent=(d.bank_transactions||[]).filter(tx=>ids.includes(tx.id)&&tx.transaction_type==="debit"&&tx.verification_status==="verified").reduce((sum,tx)=>sum+Number(tx.amount),0);
-   return [b.budget_category,money(b.allocated_amount,b.currency),money(spent,b.currency),money(Number(b.allocated_amount)-spent,b.currency)];
+   return [b.budget_category,b.allocation_type==="shared_operational_pool"?"Summary only":"Activity",money(b.allocated_amount,b.currency),b.allocation_type==="shared_operational_pool"?"Not separately counted":money(spent,b.currency),b.allocation_type==="shared_operational_pool"?"Summary only":money(Number(b.allocated_amount)-spent,b.currency)];
   });
-  addTable(card,["Budget line","Approved allocation","Verified spend assigned","Unspent allocation*"],budgetRows);
+  addTable(card,["Budget line","Type","Approved allocation","Verified spend assigned","Unspent allocation*"],budgetRows);
   const flags=[];
   if(Number(t.unverified_credits||0)>0)flags.push(money(t.unverified_credits,currency)+" in credits is pending verification");
   if(Number(t.unverified_debits||0)>0)flags.push(money(t.unverified_debits,currency)+" in withdrawals is pending verification");
   if(Number(t.unmatched_transactions||0)>0)flags.push(t.unmatched_transactions+" bank transactions remain unmatched");
   if(Number(t.unallocated_debits||0)>0)flags.push(t.unallocated_debits+" withdrawals have not been assigned to a budget line");
   if(flags.length){addText(card,"h4","Items requiring follow-up");addText(card,"p",flags.join("; ")+".","muted");}
-  addText(card,"p","*Unspent allocation is calculated only from verified withdrawals linked to that budget line. It is not a bank balance.","muted");
+  addText(card,"p","*Unspent allocation is calculated only from verified withdrawals linked to an activity budget line. Shared operational pool rows are summary-only and are not added again to activity budgets. This is not a bank balance.","muted");
   addText(card,"p","Published "+(report.published_at?new Date(report.published_at).toLocaleDateString():""),"meta");
   box.append(card);
  }
