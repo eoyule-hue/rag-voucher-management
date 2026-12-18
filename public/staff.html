@@ -1018,11 +1018,11 @@ function renderMemberSummaryPreview(data,target){
  const txHeading=document.createElement("h4");txHeading.textContent="Bank activity in this period";target.append(txHeading);
  const table=document.createElement("table");table.className="data-table";
  const thead=document.createElement("thead");const hr=document.createElement("tr");
- ["Date","Type","Amount","Verification","Budget line"].forEach(x=>{const th=document.createElement("th");th.textContent=x;hr.append(th);});thead.append(hr);table.append(thead);
+ ["Date","Type","Amount","Verification","Budget line / purpose"].forEach(x=>{const th=document.createElement("th");th.textContent=x;hr.append(th);});thead.append(hr);table.append(thead);
  const tbody=document.createElement("tbody");
  (data.bank_transactions||[]).forEach(tx=>{
   const tr=document.createElement("tr");
-  [tx.transaction_date,tx.transaction_type==="credit"?"Money in":"Withdrawal",formatMemberMoney(tx.amount,currency),tx.verification_status, (data.budget_links||[]).some(l=>l.bank_transaction_id===tx.id)?"Assigned":"Not assigned"].forEach(x=>{const td=document.createElement("td");td.textContent=x;tr.append(td);});
+  const assignedLink=(data.budget_links||[]).find(l=>l.bank_transaction_id===tx.id); const assignedBudget=(data.budget_allocations||[]).find(b=>assignedLink&&b.id===assignedLink.budget_allocation_id); const purpose=assignedBudget?assignedBudget.budget_category+(assignedLink.notes?" — "+assignedLink.notes:""):(tx.transaction_type==="debit"?"Not assigned":"—"); [tx.transaction_date,tx.transaction_type==="credit"?"Money in":"Withdrawal",formatMemberMoney(tx.amount,currency),tx.verification_status,purpose].forEach(x=>{const td=document.createElement("td");td.textContent=x;tr.append(td);});
   tbody.append(tr);
  });
  if(!tbody.children.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=5;td.textContent="No bank transactions recorded for this period.";tr.append(td);tbody.append(tr);}
