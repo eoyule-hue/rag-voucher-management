@@ -71,7 +71,7 @@ th{color:#536474;background:#f7f9f8}.actions{min-width:180px}.pill{display:inlin
       </details>
       <details class="service-card" id="tracking-service"><summary>Invoice payment confirmation</summary>
       <h2>Confirm Receipt of Invoice Payment</h2>
-      <p>Enter the secure access code received when the invoice was submitted. When RAG records payment, this page will prompt you to confirm whether the funds arrived.</p>
+      <p>Enter the secure access code received when the invoice was submitted. When RAG records payment, this page will prompt you to confirm whether the funds arrived. If you entered something incorrectly, you can delete your own invoice while it is still awaiting verification or has been returned for correction.</p>
       <form id="supplier-invoice-track-form" class="form-grid">
         <label class="wide">Secure access code<input name="access_token" maxlength="64" minlength="64" required autocomplete="off"></label>
         <div class="wide"><button type="submit">Track invoice</button></div>
@@ -377,6 +377,33 @@ document.querySelectorAll(".tab-button").forEach(button=>button.addEventListener
         result.appendChild(document.createElement("br"));
         result.appendChild(download);
       }
+      if (["pending_verification", "returned_for_correction"].includes(inv.status) && inv.payment_amount == null) {
+        const deleteButton = document.createElement("button");
+        deleteButton.type = "button";
+        deleteButton.className = "archive-button";
+        deleteButton.textContent = "Delete my incorrect invoice";
+        deleteButton.style.display = "inline-block";
+        deleteButton.style.marginTop = "12px";
+        deleteButton.addEventListener("click", async () => {
+          if (!window.confirm("Delete this invoice entry and its generated PDF? This cannot be undone.")) return;
+          deleteButton.disabled = true;
+          try {
+            const { data: deleted, error: deleteError } = await db.functions.invoke("supplier-invoices", {
+              body: { action: "delete", access_token: accessToken, confirm: true }
+            });
+            if (deleteError) throw deleteError;
+            if (!deleted?.success) throw new Error(deleted?.error || "The invoice could not be deleted.");
+            result.textContent = deleted.message + " You may now submit a new invoice with the correct details.";
+            ackArea.replaceChildren();
+            document.getElementById("supplier-invoice-track-form").reset();
+          } catch (err) {
+            result.textContent = "Could not delete invoice: " + (err.message || "Please try again.");
+            deleteButton.disabled = false;
+          }
+        });
+        ackArea.append(deleteButton);
+      }
+
       if (inv.status === "returned_for_correction") {
         const panel = document.createElement("div");
         panel.className = "section";
