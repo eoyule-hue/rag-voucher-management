@@ -584,6 +584,7 @@ async function verifyStaff(user){
  showLoginFeedback("");$("workspace").scrollIntoView({behavior:"instant",block:"start"});
  try{await loadRecords();}catch(error){setStatus("You are signed in, but some records could not load: "+error.message);}
  try{await loadMemberReportAdmin();}catch(error){$("member-report-status").textContent="Could not load member report queue: "+error.message;}
+ try{await loadMemberSummaryAdmin();}catch(error){$("member-report-status").textContent="Could not load generated summary queue: "+error.message;}
 }
 async function reviewRetirement(voucherId,decision,comments,button){
  button.disabled=true;
