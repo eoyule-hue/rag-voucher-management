@@ -126,6 +126,19 @@ th{color:#536474;background:#f7f9f8}.actions{min-width:180px}.pill{display:inlin
 <section id="tab-approvals" class="panel tab-panel" role="tabpanel"><h2>Invoice approvals</h2><p><button type="button" class="secondary" id="export-approvals-pdf">Export approval report (PDF)</button></p><p class="muted">Invoices awaiting verification or correction appear here. Open the invoice register to review the document and approve, return or reject it.</p><div class="table-wrap"><table><thead><tr><th>Invoice</th><th>Payee</th><th>Amount</th><th>Current stage</th><th>Action</th></tr></thead><tbody id="invoice-approval-rows"><tr><td colspan="5">Loading…</td></tr></tbody></table></div></section>
 <section id="tab-reports" class="panel tab-panel" role="tabpanel"><h2>Financial reports</h2><p class="muted">Generate and permanently store the latest approval and budget reports. Each report is saved in Financial Documents and can be opened or downloaded again later.</p><div class="service-card"><h3>Invoice approval and verification</h3><p class="muted">Includes submitted invoices, review decisions, notes, payment records, payee acknowledgements and recorded activity history.</p><button type="button" id="export-approval-report-pdf">Generate approval report (PDF)</button></div><div class="service-card"><h3>Approved budget and allocations</h3><p class="muted">Includes budget lines, monthly allocations and verified bank debits linked to each budget line.</p><button type="button" id="export-budget-report-pdf">Generate budget report (PDF)</button></div><p><button type="button" class="secondary" id="open-financial-documents">View saved reports and documents</button></p>
 <div class="service-card" id="member-report-publishing">
+<h3>Generate a financial accountability summary</h3>
+<p class="muted">Build a draft from the funds received, bank transactions and approved budget records. Unverified and unallocated transactions are clearly flagged and must not be presented as confirmed expenditure.</p>
+<div class="grid">
+<div><label for="summary-start">Period from</label><input id="summary-start" type="date" value="2026-12-01"></div>
+<div><label for="summary-end">Period to</label><input id="summary-end" type="date" value="2026-12-31"></div>
+<div><label for="summary-currency">Currency</label><select id="summary-currency"><option value="KES">KES</option><option value="USD">USD</option></select></div>
+</div>
+<button type="button" id="generate-member-summary">Generate draft summary</button>
+<div id="member-summary-preview" class="muted" style="margin-top:14px"></div>
+<div id="member-summary-save-area" class="hidden"><label for="member-summary-title">Report title</label><input id="member-summary-title" value="RAG Financial Accountability Summary"><button type="button" id="save-member-summary">Save as unpublished draft</button></div>
+<h3>Generated summary drafts</h3>
+<div class="table-wrap"><table><thead><tr><th>Report</th><th>Period</th><th>Status</th><th>Action</th></tr></thead><tbody id="member-summary-admin-rows"><tr><td colspan="4">Loading…</td></tr></tbody></table></div>
+<hr>
 <h3>Publish a report for members</h3>
 <p class="muted">Upload a reviewed, member-safe PDF summary. Do not publish bank statements, supplier invoices, individual payment receipts, personal details, internal approval notes or confidential supporting documents. Uploaded reports remain drafts until a staff member publishes them.</p>
 <form id="member-report-form">
@@ -980,5 +993,113 @@ if(memberReportForm)memberReportForm.addEventListener("submit",async event=>{
   if(storagePath){try{await db.storage.from("rag-member-report-drafts").remove([storagePath]);}catch(_){}}
   status.textContent="Could not upload report: "+e.message;
  }finally{button.disabled=false;}
+});
+
+let generatedMemberSummary=null;
+function formatMemberMoney(value,currency){return new Intl.NumberFormat("en-KE",{style:"currency",currency:currency,maximumFractionDigits:2}).format(Number(value||0));}
+function renderMemberSummaryPreview(data,target){
+ target.replaceChildren();
+ const totals=data.totals||{},currency=data.currency||"KES";
+ const heading=document.createElement("h4");heading.textContent="Draft financial position";target.append(heading);
+ const metrics=[
+  ["Funds recorded as received",totals.funds_received],
+  ["Verified money received (bank credits)",totals.verified_credits],
+  ["Verified withdrawals",totals.verified_debits],
+  ["Withdrawals not yet verified",totals.unverified_debits],
+  ["Unverified credits",totals.unverified_credits]
+ ];
+ const list=document.createElement("ul");
+ metrics.forEach(([label,value])=>{const li=document.createElement("li");li.textContent=label+": "+formatMemberMoney(value,currency);list.append(li);});
+ target.append(list);
+ const warnings=document.createElement("p");
+ warnings.textContent="Items requiring attention: "+(totals.unmatched_transactions||0)+" unmatched bank transactions; "+(totals.unallocated_debits||0)+" withdrawals without a budget-line assignment.";
+ target.append(warnings);
+ const txHeading=document.createElement("h4");txHeading.textContent="Bank activity in this period";target.append(txHeading);
+ const table=document.createElement("table");table.className="data-table";
+ const thead=document.createElement("thead");const hr=document.createElement("tr");
+ ["Date","Type","Amount","Verification","Budget line"].forEach(x=>{const th=document.createElement("th");th.textContent=x;hr.append(th);});thead.append(hr);table.append(thead);
+ const tbody=document.createElement("tbody");
+ (data.bank_transactions||[]).forEach(tx=>{
+  const tr=document.createElement("tr");
+  [tx.transaction_date,tx.transaction_type==="credit"?"Money in":"Withdrawal",formatMemberMoney(tx.amount,currency),tx.verification_status, (data.budget_links||[]).some(l=>l.bank_transaction_id===tx.id)?"Assigned":"Not assigned"].forEach(x=>{const td=document.createElement("td");td.textContent=x;tr.append(td);});
+  tbody.append(tr);
+ });
+ if(!tbody.children.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=5;td.textContent="No bank transactions recorded for this period.";tr.append(td);tbody.append(tr);}
+ table.append(tbody);target.append(table);
+ const budgetHeading=document.createElement("h4");budgetHeading.textContent="Approved budget lines";target.append(budgetHeading);
+ const budgetTable=document.createElement("table");const bh=document.createElement("tr");
+ ["Budget line","Allocated","Recorded withdrawals assigned"].forEach(x=>{const th=document.createElement("th");th.textContent=x;bh.append(th);});
+ const bhead=document.createElement("thead");bhead.append(bh);budgetTable.append(bhead);
+ const bbody=document.createElement("tbody");
+ (data.budget_allocations||[]).forEach(b=>{
+  const assigned=(data.budget_links||[]).filter(l=>l.budget_allocation_id===b.id);
+  const assignedIds=assigned.map(l=>l.bank_transaction_id);
+  const spent=(data.bank_transactions||[]).filter(tx=>assignedIds.includes(tx.id)&&tx.transaction_type==="debit"&&tx.verification_status==="verified").reduce((sum,tx)=>sum+Number(tx.amount),0);
+  const tr=document.createElement("tr");
+  [b.budget_category,formatMemberMoney(b.allocated_amount,b.currency),formatMemberMoney(spent,b.currency)].forEach(x=>{const td=document.createElement("td");td.textContent=x;tr.append(td);});
+  bbody.append(tr);
+ });
+ if(!bbody.children.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=3;td.textContent="No budget lines found for this currency.";tr.append(td);bbody.append(tr);}
+ budgetTable.append(bbody);target.append(budgetTable);
+ const caution=document.createElement("p");caution.textContent="This is a draft based on records currently entered in the portal. Do not publish until bank transactions are verified, withdrawals are assigned to budget lines, and explanations/supporting evidence have been reviewed.";target.append(caution);
+}
+async function loadMemberSummaryAdmin(){
+ const body=$("member-summary-admin-rows");if(!body)return;body.replaceChildren();
+ const {data,error}=await db.from("member_financial_summaries").select("id,title,period_start,period_end,is_published").order("created_at",{ascending:false}).limit(50);
+ if(error)throw error;
+ (data||[]).forEach(report=>{
+  const tr=document.createElement("tr");
+  [report.title,report.period_start+" to "+report.period_end,report.is_published?"Published":"Draft"].forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.append(td);});
+  const td=document.createElement("td"),button=document.createElement("button");button.type="button";button.className="secondary";button.textContent=report.is_published?"Unpublish":"Publish";
+  button.addEventListener("click",async()=>{
+   button.disabled=true;
+   try{
+    const {data:sessionData}=await db.auth.getSession();
+    const changes=report.is_published?{is_published:false,published_by:null,published_at:null}:{is_published:true,published_by:sessionData.session.user.id,published_at:new Date().toISOString()};
+    const {error:updateError}=await db.from("member_financial_summaries").update(changes).eq("id",report.id);
+    if(updateError)throw updateError;
+    $("member-report-status").textContent=report.is_published?"Summary unpublished.":"Summary published to members.";
+    await loadMemberSummaryAdmin();
+   }catch(e){$("member-report-status").textContent="Could not change publication status: "+e.message;button.disabled=false;}
+  });
+  td.append(button);tr.append(td);body.append(tr);
+ });
+ if(!body.children.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=4;td.textContent="No generated summaries yet.";tr.append(td);body.append(tr);}
+}
+$("generate-member-summary")?.addEventListener("click",async()=>{
+ const button=$("generate-member-summary"),preview=$("member-summary-preview");
+ const start=$("summary-start").value,end=$("summary-end").value,currency=$("summary-currency").value;
+ if(!start||!end||end<start){preview.textContent="Please choose a valid reporting period.";return;}
+ button.disabled=true;preview.textContent="Generating summary from portal records…";
+ try{
+  const {data,error}=await db.rpc("generate_member_financial_summary",{p_start:start,p_end:end,p_currency:currency});
+  if(error)throw error;
+  generatedMemberSummary=data;
+  renderMemberSummaryPreview(data,preview);
+  $("member-summary-title").value="RAG Financial Accountability Summary ("+start+" to "+end+")";
+  $("member-summary-save-area").classList.remove("hidden");
+ }catch(e){preview.textContent="Could not generate summary: "+e.message;}
+ finally{button.disabled=false;}
+});
+$("save-member-summary")?.addEventListener("click",async()=>{
+ if(!generatedMemberSummary)return;
+ const button=$("save-member-summary");button.disabled=true;
+ try{
+  const {error}=await db.from("member_financial_summaries").insert({
+   title:$("member-summary-title").value.trim()||"RAG Financial Accountability Summary",
+   period_start:generatedMemberSummary.period_start,
+   period_end:generatedMemberSummary.period_end,
+   currency:generatedMemberSummary.currency,
+   report_data:generatedMemberSummary,
+   is_published:false,
+   created_by:activeUserId
+  });
+  if(error)throw error;
+  $("member-report-status").textContent="Generated financial summary saved as a draft. Review the warnings and figures before publishing.";
+  $("member-summary-save-area").classList.add("hidden");
+  generatedMemberSummary=null;
+  await loadMemberSummaryAdmin();
+ }catch(e){$("member-report-status").textContent="Could not save summary: "+e.message;}
+ finally{button.disabled=false;}
 });
 </script></body></html>
