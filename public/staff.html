@@ -87,7 +87,14 @@ th{color:#536474;background:#f7f9f8}.actions{min-width:180px}.pill{display:inlin
 <label for="email">Email address</label><input id="email" type="email" autocomplete="username" required>
 <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required>
 <button id="login-button" type="submit">Sign in</button>
-</form><p id="login-feedback" class="muted" role="alert" aria-live="polite"></p></section>
+</form>
+<p><a href="#" id="forgot-password-link">Forgot password?</a></p>
+<form id="reset-password-form" class="hidden">
+<label for="new-password">New password</label><input id="new-password" type="password" minlength="8" autocomplete="new-password" required>
+<label for="confirm-new-password">Confirm new password</label><input id="confirm-new-password" type="password" minlength="8" autocomplete="new-password" required>
+<button id="save-new-password-button" type="submit">Save new password</button>
+</form>
+<p id="login-feedback" class="muted" role="alert" aria-live="polite"></p></section>
 <section id="workspace" class="hidden">
 <div class="panel">
 <div class="grid"><div><strong id="staff-name"></strong><div class="muted">Signed-in staff member</div></div><div><span id="staff-role" class="role"></span><div class="muted">Verified role</div></div></div>
@@ -950,6 +957,43 @@ async function loadRecords(){
  if(!rr.children.length){const tr=document.createElement("tr");tr.append(cell("No retirement reports found."));rr.append(tr);}
  await loadBankRecords();await loadSupplierInvoices();await loadInvoiceApprovals();await loadArchivedRecords();await loadBudgetRecords();await loadRagIssuedInvoices();setStatus("Records loaded. Invoices, approvals, statements and budgets are up to date.");
 }
+$("forgot-password-link").addEventListener("click",async e=>{
+ e.preventDefault();
+ const email=$("email").value.trim();
+ if(!email){showLoginFeedback("Enter your staff email address first, then select Forgot password.");$("email").focus();return;}
+ const link=$("forgot-password-link");link.style.pointerEvents="none";
+ try{
+  const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin+"/staff.html?password-reset=1"});
+  if(error)throw error;
+  showLoginFeedback("If this email belongs to a staff account, a password-reset link has been sent. Check your inbox and spam folder.");
+ }catch(err){showLoginFeedback("Could not send the reset email: "+err.message);}
+ finally{link.style.pointerEvents="";}
+});
+db.auth.onAuthStateChange((event)=>{
+ if(event==="PASSWORD_RECOVERY"||new URLSearchParams(window.location.search).has("password-reset")){
+  $("reset-password-form").classList.remove("hidden");
+  $("forgot-password-link").classList.add("hidden");
+  showLoginFeedback("Enter and confirm your new password below.");
+ }
+});
+$("reset-password-form").addEventListener("submit",async e=>{
+ e.preventDefault();
+ const password=$("new-password").value,confirm=$("confirm-new-password").value,button=$("save-new-password-button");
+ if(password.length<8){showLoginFeedback("Use at least 8 characters for your new password.");return;}
+ if(password!==confirm){showLoginFeedback("The two passwords do not match.");return;}
+ button.disabled=true;
+ try{
+  const {error}=await db.auth.updateUser({password});
+  if(error)throw error;
+  await db.auth.signOut();
+  $("reset-password-form").classList.add("hidden");
+  $("forgot-password-link").classList.remove("hidden");
+  $("new-password").value="";$("confirm-new-password").value="";
+  const cleanUrl=window.location.origin+window.location.pathname;window.history.replaceState({},document.title,cleanUrl);
+  showLoginFeedback("Your password has been changed. Sign in using your new password.");
+ }catch(err){showLoginFeedback("Password could not be changed: "+err.message);}
+ finally{button.disabled=false;}
+});
 $("login-form").addEventListener("submit",async e=>{e.preventDefault();$("login-button").disabled=true;showLoginFeedback("Signing in…");try{
  const {data,error}=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error)throw error;await verifyStaff(data.user);
  }catch(err){showLoginFeedback("Sign-in failed: "+err.message);}finally{$("login-button").disabled=false;}});
